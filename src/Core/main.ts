@@ -10,18 +10,19 @@ import { State } from "../Math/state.js"
 import { algebraIO } from "../UI/algebraIO.js"
 import { isValidCommand } from "../UI/commands.js"
 import { confirmLanguageChange, isActionConfirmed, notify } from "../UI/display.js"
+import { redirect } from "../UI/io.js"
 import { inputCommands, rangeOptions } from "../UI/ui.js"
 import { VERSION } from "../version.js"
 import { resolveAffine, resolveConstant, resolveCosine, resolveExponential, resolveLogarithmic, resolveQuadratic, resolveSine, resolveTangent } from "./analyze.js"
 
 await notify(`==================================================\n${tr("commands.title")} — ${VERSION}\n${tr("commands.copyright")} © Adriano Lima 2025 — 2026\n==================================================`, { type: "console" })
 
-Config.load()
+await Config.load()
 
 if (Config.showWelcome === "on") await notify(tr("main.welcomeTitle"), { explanation: tr("main.welcomeDescription") })
 Config.showWelcome = "off"
 
-if (State.current.load() === "loaded") {
+if ((await State.current.load()) === "loaded") {
     if (await isActionConfirmed(tr("math.save"))) State.askCoeffs = "off"
     else State.current.reset()
 }
@@ -40,7 +41,6 @@ function localizeDocument(): void {
 
     document.documentElement.lang = Config.language
     document.title = title
-    document.querySelector("h1")?.replaceChildren(tr("main.h1"))
 
     setMetaContent(TITLE_METAS, title)
     setMetaContent(DESCRIPTION_METAS, tr("main.documentDescription"))
@@ -50,7 +50,7 @@ function localizeDocument(): void {
 localizeDocument()
 
 function submenuFooter(backLabel: string): string {
-    return `----------------\n6 = ${tr("main.history")} | 7 = ${tr("main.settings")} | 8 = ${tr("main.review")} | 9 = ${tr("main.change")} | 0 = ${backLabel}`
+    return `<hr>6 = ${tr("main.history")} | 7 = ${tr("main.settings")} | 8 = ${tr("main.review")} | 9 = ${tr("main.change")} | 0 = ${backLabel}`
 }
 
 async function runSubmenu(buildMenuText: () => string, maxOption: number, handlers: Record<number, () => Promise<void>>): Promise<void> {
@@ -80,7 +80,7 @@ async function runSubmenu(buildMenuText: () => string, maxOption: number, handle
 async function handleExpOrLog(kind: FunctionType, label: string, resolveFunction: (coefs: NumericCoefficients) => Promise<void>): Promise<void> {
     State.current.type = kind
 
-    if (State.current.variableCoefs) State.current.resolveCoefs(await resolveUnknown(algebraIO, State.current.toCoefficients(), State.current.type))
+    if (State.current.variableCoefs) await State.current.resolveCoefs(await resolveUnknown(algebraIO, State.current.toCoefficients(), State.current.type))
     if (State.current.variableCoefs) return
 
     if (State.current.isValidExpLog) {
@@ -111,7 +111,7 @@ async function handleExpOrLog(kind: FunctionType, label: string, resolveFunction
 async function handleTrig(kind: FunctionType, label: string, resolveFunction: (coefs: NumericCoefficients) => Promise<void>, shouldMerge = false): Promise<void> {
     State.current.type = kind
 
-    if (State.current.variableCoefs) State.current.resolveCoefs(await resolveUnknown(algebraIO, State.current.toCoefficients(), State.current.type))
+    if (State.current.variableCoefs) await State.current.resolveCoefs(await resolveUnknown(algebraIO, State.current.toCoefficients(), State.current.type))
     if (State.current.variableCoefs) return
 
     if (State.current.isValidTrig) {
@@ -138,7 +138,7 @@ const settingsPageActions: Record<number, Record<number, () => Promise<void>>> =
                     displayLocale = Config.language.replace(/-\w+$/v, m => uppercase(m)),
                     languageNames = new Intl.DisplayNames([displayLocale], { type: "language" }),
                     optionLines = LANGUAGES.map((lang, index) => `${index + 1} = ${languageNames.of(lang)}`),
-                    question = await rangeOptions(`${configItem(tr("main.whatLanguage"), "language")}\n${optionLines.join("\n")}`, { explanation: tr("main.noteLanguage"), min: 1, max: 6 }),
+                    question = await rangeOptions(`${configItem(tr("main.whatLanguage"), "language")}<br>${optionLines.join("<br>")}`, { explanation: tr("main.noteLanguage"), min: 1, max: 6 }),
                     language: Language = LANGUAGES.at(question - 1) ?? "pt-br"
 
                 if (Config.language === language) await notify(tr("commands.languageAlready"), { type: "warning" })
@@ -156,8 +156,8 @@ const settingsPageActions: Record<number, Record<number, () => Promise<void>>> =
             },
             4: async () => {
                 const cases: TextCase[] = ["capitalized", "uppercase", "lowercase", "default"],
-                    message = [tr("main.textCaseCapitalized"), tr("main.textCaseUppercase"), tr("main.textCaseLowercase"), tr("main.textCaseNormal")].map((label, index) => `${index + 1} = ${label}`).join("\n"),
-                    choice = await rangeOptions(`${configItem(tr("main.changeTextCase"), "textCase")}\n${message}`, { explanation: tr("main.noteTextCase"), min: 1, max: 4 })
+                    message = [tr("main.textCaseCapitalized"), tr("main.textCaseUppercase"), tr("main.textCaseLowercase"), tr("main.textCaseNormal")].map((label, index) => `${index + 1} = ${label}`).join("<br>"),
+                    choice = await rangeOptions(`${configItem(tr("main.changeTextCase"), "textCase")}<br>${message}`, { explanation: tr("main.noteTextCase"), min: 1, max: 4 })
                 Config.textCase = cases.at(choice - 1) ?? "default"
             },
             5: async () => {
@@ -217,7 +217,7 @@ async function runHistoryMenu(): Promise<void> {
         return
     }
 
-    const message = `=== ${tr("main.history")} ===\n${tr("main.whatWant")}\n${filtered.map((stored, index) => `${index + 1} ⇒ "a" = ${decimalOptions(stored.a)}; "b" = ${decimalOptions(stored.b)}; "c" = ${decimalOptions(stored.c)}`).join("\n")}`,
+    const message = `<h3> ${tr("main.history")} </h3>${tr("main.whatWant")}<br>${filtered.map((stored, index) => `${index + 1} ⇒ <var>a</var> = ${decimalOptions(stored.a)}; <var>b</var> = ${decimalOptions(stored.b)}; <var>c</var> = ${decimalOptions(stored.c)}`).join("<br>")}`,
         answer = await rangeOptions(message, { max: ensureReal(filtered.length) }),
         stored = answer === 0 ? null : filtered.at(answer - 1)
 
@@ -266,9 +266,9 @@ async function runSettingsMenu(): Promise<void> {
 
         choice = await rangeOptions(
             [
-                `=== ${tr("main.settings")} ===\n${tr("commands.page")}${page}/${total}\n${tr("main.settingsNote")}`,
-                ...configOptions.slice(start, start + 6).map((option, index) => `\n${index + 1} = ${option}`),
-                `\n----------------\n7 = ${tr("main.restoreDefault")} | 8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`,
+                `=== ${tr("main.settings")} ===<br>${tr("commands.page")}${page}/${total}<br>${tr("main.settingsNote")}`,
+                ...configOptions.slice(start, start + 6).map((option, index) => `<br>${index + 1} = ${option}`),
+                `<hr>7 = ${tr("main.restoreDefault")} | 8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`,
             ].join(""),
             { max: 9, commands: true },
         )
@@ -278,7 +278,7 @@ async function runSettingsMenu(): Promise<void> {
             else {
                 const changedKeys = (Object.keys(Config) as ConfigKey[]).filter(key => Config[key] !== DEFAULT_CONFIG[key])
                 if (await isActionConfirmed(`${tr("main.wantRestoreDefault")}${changedKeys.join(", ")}`, { type: "warning", explanation: tr("main.noteRestoreDefault") })) {
-                    Config.reset()
+                    await Config.reset()
                     localizeDocument()
                 }
             }
@@ -293,7 +293,7 @@ async function runSettingsMenu(): Promise<void> {
             if (action) await action()
         }
 
-        if (isNumber(choice) && isInInterval(choice, [1, 6])) Config.save()
+        if (isNumber(choice) && isInInterval(choice, [1, 6])) await Config.save()
     } while (choice !== 0)
 }
 
@@ -308,7 +308,7 @@ do {
     }
 
     if (State.keepChoice === "off" || State.menuChoice === "start") {
-        State.menuChoice = await inputCommands(`=== ${tr("main.start")} ===\n${tr("main.whatWant")}\n1 = ${tr("main.polynomialFunctions")}\n2 = ${tr("main.nonPolynomialFunctions")}\n3 = ${tr("main.trigonometricFunctions")}\n${submenuFooter(tr("main.exit"))}`, {
+        State.menuChoice = await inputCommands(`=== ${tr("main.start")} ===<br>${tr("main.whatWant")}<br>1 = ${tr("main.polynomialFunctions")}<br>2 = ${tr("main.nonPolynomialFunctions")}<br>3 = ${tr("main.trigonometricFunctions")}<br>${submenuFooter(tr("main.exit"))}`, {
             type: "number",
             places: 0,
             placeholder: "0",
@@ -325,16 +325,16 @@ do {
         if (menuKey === 1) {
             State.current.type = "poly"
 
-            if (!State.current.numericCoefs) State.current.resolveCoefs(await resolveUnknown(algebraIO, State.current.toCoefficients(), State.current.type))
+            if (!State.current.numericCoefs) await State.current.resolveCoefs(await resolveUnknown(algebraIO, State.current.toCoefficients(), State.current.type))
 
             State.current.isConstant ? await resolveConstant() : State.current.isAffine ? await resolveAffine() : await resolveQuadratic()
         } else if (menuKey === 2)
-            await runSubmenu(() => `=== Menu ===\n${tr("main.whatWant")}\n1 = ${tr("main.exponentialFunction")}\n2 = ${tr("main.logarithmicFunction")}\n${submenuFooter(tr("commands.back"))}`, 2, {
+            await runSubmenu(() => `=== Menu ===<br>${tr("main.whatWant")}<br>1 = ${tr("main.exponentialFunction")}<br>2 = ${tr("main.logarithmicFunction")}<br>${submenuFooter(tr("commands.back"))}`, 2, {
                 1: async () => handleExpOrLog("exp", tr("main.exponential"), async coefs => resolveExponential(coefs)),
                 2: async () => handleExpOrLog("log", tr("main.logarithmic"), async coefs => resolveLogarithmic(coefs)),
             })
         else if (menuKey === 3)
-            await runSubmenu(() => `=== Menu ===\n${tr("main.whatWant")}\n1 = ${tr("main.sineFunction")}\n2 = ${tr("main.cosineFunction")}\n3 = ${tr("main.tangentFunction")}\n${submenuFooter(tr("commands.back"))}`, 3, {
+            await runSubmenu(() => `=== Menu ===<br>${tr("main.whatWant")}<br>1 = ${tr("main.sineFunction")}<br>2 = ${tr("main.cosineFunction")}<br>3 = ${tr("main.tangentFunction")}<br>${submenuFooter(tr("commands.back"))}`, 3, {
                 1: async () => handleTrig("sin", tr("main.sine"), async coefs => resolveSine(coefs)),
                 2: async () => handleTrig("cos", tr("main.cosine"), async coefs => resolveCosine(coefs), true),
                 3: async () => handleTrig("tan", tr("main.tangent"), async coefs => resolveTangent(coefs)),
@@ -342,7 +342,7 @@ do {
         else if (menuKey === 6) await runHistoryMenu()
         else if (menuKey === 7) await runSettingsMenu()
         else if (menuKey === 8) {
-            await notify(`${tr("main.values")}\n"a" = ${decimalOptions(State.current.a)}\n"b" = ${decimalOptions(State.current.b)}\n"c" = ${decimalOptions(State.current.c)}\n`)
+            await notify(`${tr("main.values")}<br>"a" = ${decimalOptions(State.current.a)}<br>"b" = ${decimalOptions(State.current.b)}<br>"c" = ${decimalOptions(State.current.c)}<br>`)
             State.loop = "on"
         } else if (menuKey === 9) {
             State.loop = "on"
@@ -351,5 +351,6 @@ do {
     } else State.loop = "on"
 } while (State.loop === "on")
 
-Config.save()
-State.current.save()
+await Config.save()
+await State.current.save()
+redirect()

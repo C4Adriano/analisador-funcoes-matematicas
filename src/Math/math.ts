@@ -1,23 +1,22 @@
-import { isNumber } from "../Base/checks.js"
+import { isNumber, isText } from "../Base/checks.js"
+import { emitChange } from "../Base/events.js"
 import { round } from "../Base/numeric.js"
-import { readStorage, removeStorage, writeStorage } from "../Base/storage.js"
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports
+import { readRow, writeRow } from "../Data/profile.js"
 import { type AlgebraIO, variables } from "./algebra.js"
 
-const STORAGE_KEY = "currentFunction",
-    STORAGE_PREFIX = `${STORAGE_KEY}.`,
-    SAVED_KEYS = ["a", "b", "c", "type"] as const,
-    FUNCTION_TYPES = new Set<FunctionType>(["poly", "exp", "log", "sin", "cos", "tan", "csc", "sec", "cot"]),
+const FUNCTION_TYPES = new Set<FunctionType>(["poly", "exp", "log", "sin", "cos", "tan", "csc", "sec", "cot"]),
     DEFAULT_FUNCTION = { a: "a", b: "b", c: "c", type: "poly" } as const satisfies { type: FunctionType } & NamedCoefficients
 
 function isFunctionType(value: unknown): value is FunctionType {
-    return typeof value === "string" && FUNCTION_TYPES.has(value as FunctionType)
+    return isText(value) && FUNCTION_TYPES.has(value as FunctionType)
 }
 
-function parseSavedCoef<T extends Variable>(raw: string | null, variable: T): NamedCoefficient<T> | null {
+function parseSavedCoef<T extends Variable>(raw: unknown, variable: T): NamedCoefficient<T> | null {
     let result: NamedCoefficient<T> | null = null
 
     if (raw === variable) result = variable
-    else if (raw != null && raw.trim() !== "") {
+    else if (isNumber(raw) || isText(raw)) {
         const value = Number(raw)
         if (isNumber(value)) result = value
     }
@@ -26,7 +25,7 @@ function parseSavedCoef<T extends Variable>(raw: string | null, variable: T): Na
 }
 
 export function settleCoef<T extends Variable>(value: NamedCoefficient<T>): NamedCoefficient<T> {
-    return typeof value === "number" ? round(value) : value
+    return isNumber(value) ? round(value) : value
 }
 
 export class MathFunction {
@@ -106,18 +105,20 @@ export class MathFunction {
         return this.numericA === 0 || this.numericB === 0
     }
 
-    public resolveCoefs(solved: NamedCoefficients): void {
+    public async resolveCoefs(solved: NamedCoefficients): Promise<void> {
         this.a = settleCoef<"a">(solved.a)
         this.b = settleCoef<"b">(solved.b)
         this.c = settleCoef<"c">(solved.c)
-        this.save()
+
+        await this.save()
     }
 
     public async refreshCoefs(io: AlgebraIO): Promise<void> {
         this.a = await variables(io, "a")
         this.b = await variables(io, "b")
         this.c = await variables(io, "c")
-        this.save()
+
+        await this.save()
     }
 
     public toCoefficients(): NamedCoefficients {
@@ -136,19 +137,18 @@ export class MathFunction {
         return { a, b, c }
     }
 
-    public save(): void {
-        for (const key of SAVED_KEYS) {
-            writeStorage(STORAGE_PREFIX + key, String(this[key]))
-        }
+    public async save(): Promise<void> {
+        emitChange()
+
+        // eslint-disable-next-line camelcase
+        await writeRow("funcs", { func_type: this.type, value_a: isNumber(this.a) ? this.a : null, value_b: isNumber(this.b) ? this.b : null, value_c: isNumber(this.c) ? this.c : null })
     }
 
-    public load(): LoadOptions {
-        removeStorage(STORAGE_KEY)
-
-        const a = parseSavedCoef(readStorage(`${STORAGE_PREFIX}a`), "a"),
-            b = parseSavedCoef(readStorage(`${STORAGE_PREFIX}b`), "b"),
-            c = parseSavedCoef(readStorage(`${STORAGE_PREFIX}c`), "c"),
-            type = readStorage(`${STORAGE_PREFIX}type`)
+    public apply(values: Readonly<Record<"a" | "b" | "c" | "type", unknown>>): LoadOptions {
+        const a = parseSavedCoef(values.a, "a"),
+            b = parseSavedCoef(values.b, "b"),
+            c = parseSavedCoef(values.c, "c"),
+            type: unknown = values.type
 
         if (a == null || b == null || c == null || !isFunctionType(type)) return "corrupted"
 
@@ -158,6 +158,12 @@ export class MathFunction {
         this.type = type
 
         return "loaded"
+    }
+
+    public async load(): Promise<LoadOptions> {
+        const row: Record<string, unknown> | null = await readRow("funcs")
+
+        return row === null ? "empty" : this.apply({ a: row["value_a"] ?? "a", b: row["value_b"] ?? "b", c: row["value_c"] ?? "c", type: row["func_type"] })
     }
 
     public reset(): void {

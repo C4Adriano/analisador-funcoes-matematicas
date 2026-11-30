@@ -1,0 +1,66 @@
+html {
+    font-family: "Roboto", sans-serif;
+    scroll-behavior: smooth;
+}
+
+body {
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    line-height: 1.6;
+}
+
+.theme-root {
+    min-height: 100vh;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+}
+
+.site-content {
+    max-width: var(--site-width);
+    margin: 0 auto;
+    padding: 0 var(--global-space-md);
+}
+
+h1,
+h2,
+h3 {
+    color: var(--title-color);
+    text-align: center;
+    text-decoration: underline;
+}
+
+h1 {
+    font-size: var(--font-h1);
+}
+
+h2 {
+    font-size: var(--font-h2);
+}
+
+h3 {
+    font-size: var(--font-h3);
+}
+
+p,
+label,
+input,
+button {
+    color: var(--text-color);
+}
+
+p::first-letter {
+    font-size: 200%;
+}
+
+a:hover {
+    color: var(--link-hover-color);
+    text-decoration: underline;
+}
+
+footer {
+    margin-top: var(--global-space-xl);
+    padding: var(--global-space-md);
+    border-top: 1px solid var(--global-border-color);
+    font-size: var(--font-sm);
+    text-align: center;
+}

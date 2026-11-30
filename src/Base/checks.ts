@@ -14,3 +14,7 @@ export function isInInterval(value = 0, interval: readonly number[] = [0, 1]): b
 
     return bounds.some((min, index) => index % 2 === 0 && min <= value && value <= (bounds.at(index + 1) ?? min))
 }
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+}

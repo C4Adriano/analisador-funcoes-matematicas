@@ -22,7 +22,7 @@ async function change<K extends ConfigKey>(name: K, value?: ConfigType[K] | null
     else if (value != null && typeof currentValue === typeof value) Object.assign(Config, { [name]: value })
     else return
 
-    Config.save()
+    await Config.save()
     await notify(configItem(`${tr("commands.changed")} "${name}"`, name), { type: "warning" })
 }
 
@@ -41,7 +41,7 @@ async function help(specific: string): Promise<void> {
         if (command == null) return
 
         const shortList = [canonical, ...command.variations].join(", ")
-        await notify(`“/${canonical}” — ${command.long}\n${tr("commands.variations")}${shortList}`)
+        await notify(`“/${canonical}” — ${command.long}<br>${tr("commands.variations")}${shortList}`)
         return
     }
 
@@ -54,10 +54,10 @@ async function help(specific: string): Promise<void> {
         page = Math.min(Math.max(page, 1), total)
 
         answer = await rangeOptions(
-            `=== ${tr("commands.help")} ===\n${tr("commands.page")} ${page}/${total}${key
+            `=== ${tr("commands.help")} ===<br>${tr("commands.page")} ${page}/${total}${key
                 .slice((page - 1) * 5, Math.min(page * 5, key.length))
-                .map(name => `\n/${name} — ${cmds[name]!.short}\n ↳ ${[name, ...cmds[name]!.variations].join(", ")}`)
-                .join("")}\n----------------\n8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`,
+                .map(name => `<br>/${name} — ${cmds[name]!.short}<br> ↳ ${[name, ...cmds[name]!.variations].join(", ")}`)
+                .join("")}<hr>8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`,
             { max: 9, commands: true },
         )
 
@@ -98,10 +98,10 @@ function listCmds(): Record<string, { short: string; long: string; variations: s
                     page = Math.min(Math.max(page, 1), total)
 
                     answer = await rangeOptions(
-                        `=== ${tr("commands.search")}"${term}" ===\n${results.length} ${tr("commands.resultsSearch")}${page}/${total}\n${results
+                        `=== ${tr("commands.search")}"${term}" ===<br>${results.length} ${tr("commands.resultsSearch")}${page}/${total}<br>${results
                             .slice((page - 1) * 5, Math.min(page * 5, results.length))
-                            .map(name => `\n/${name} — ${cmds[name]!.short}`)
-                            .join("")}\n----------------\n8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`,
+                            .map(name => `<br>/${name} — ${cmds[name]!.short}`)
+                            .join("")}<hr>8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`,
                         { max: 9, commands: true },
                     )
 
@@ -116,11 +116,11 @@ function listCmds(): Record<string, { short: string; long: string; variations: s
             variations: ["sobre", "about", "info", "informacoes", "informacao", "projeto"],
             action: async (): Promise<void> => {
                 await notify(
-                    `==================================================\n` +
-                        `${tr("commands.title")} — ${VERSION}\n` +
-                        `${tr("commands.author")}Adriano Lima\n` +
-                        `${tr("commands.repository")}github.com/C4Adriano/analisador-funcoes-matematicas\n` +
-                        `${tr("commands.copyright")} © Adriano Lima 2025 — 2026\n` +
+                    `==================================================<br>` +
+                        `${tr("commands.title")} — ${VERSION}<br>` +
+                        `${tr("commands.author")}Adriano Lima<br>` +
+                        `${tr("commands.repository")}github.com/C4Adriano/analisador-funcoes-matematicas<br>` +
+                        `${tr("commands.copyright")} © Adriano Lima 2025 — 2026<br>` +
                         `==================================================`,
                 )
             },
@@ -146,7 +146,7 @@ function listCmds(): Record<string, { short: string; long: string; variations: s
             long: tr("commands.longReset"),
             variations: ["resetar", "reset", "restaurar", "restore"],
             action: async (): Promise<void> => {
-                Config.reset()
+                await Config.reset()
                 await notify(tr("commands.resetConfirm"), { type: "warning" })
             },
         },
@@ -191,7 +191,7 @@ function listCmds(): Record<string, { short: string; long: string; variations: s
             long: tr("commands.longVersion"),
             variations: ["versao", "version", "vers", "v"],
             action: async (): Promise<void> => {
-                await notify(`==================================================\n${tr("commands.title")} — ${VERSION}\n${tr("commands.copyright")} © Adriano Lima 2025 — 2026\n==================================================`)
+                await notify(`==================================================<br>${tr("commands.title")} — ${VERSION}<br>${tr("commands.copyright")} © Adriano Lima 2025 — 2026<br>==================================================`)
             },
         },
         unicode: { short: tr("commands.shortUnicode"), long: tr("commands.longUnicode"), variations: ["unicode", "uni"], action: async argument => change("showUnicode", toggle(argument, "showUnicode")) },
@@ -410,9 +410,9 @@ async function shortcuts(specific: string): Promise<void> {
         return
     }
 
-    const variations = cmds[canonical]!.variations.map(v => `/${v}`).join("\n")
+    const variations = cmds[canonical]!.variations.map(v => `/${v}`).join("<br>")
 
-    await notify(`${tr("commands.commandVariations")}“/${canonical}”:\n${variations}`)
+    await notify(`${tr("commands.commandVariations")}“/${canonical}”:<br>${variations}`)
 }
 
 export function isValidCommand(value: unknown): value is CommandNames {

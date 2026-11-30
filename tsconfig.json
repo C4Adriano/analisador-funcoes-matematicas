@@ -3,6 +3,7 @@
         "erasableSyntaxOnly": true,
         "exactOptionalPropertyTypes": true,
         "incremental": true,
+        "jsx": "react-jsx",
         "lib": ["ESNext", "DOM"],
         "module": "nodenext",
         "moduleDetection": "force",
@@ -16,11 +17,12 @@
         "noUnusedLocals": true,
         "noUnusedParameters": true,
         "resolveJsonModule": true,
+        "skipLibCheck": true,
         "types": ["node"],
         "verbatimModuleSyntax": true
     },
     "exclude": ["**/node_modules", "dist"],
     "files": ["src/global.d.ts"],
-    "include": ["**/*.ts", "pessoal/run.js", "pessoal/node-shim.js", "pessoal/experimento.js"],
+    "include": ["**/*.ts*", "pessoal/run.js", "pessoal/node-shim.js", "pessoal/experimento.js"],
     "watchOptions": { "excludeDirectories": ["**/node_modules", "dist"] }
 }

@@ -110,6 +110,23 @@
                 "withoutRoot": { "type": "string" }
             }
         },
+        "auth": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "confirmEmail": { "type": "string" },
+                "email": { "type": "string" },
+                "failed": { "type": "string" },
+                "loggedAs": { "type": "string" },
+                "name": { "type": "string" },
+                "password": { "type": "string" },
+                "signIn": { "type": "string" },
+                "signOut": { "type": "string" },
+                "signUp": { "type": "string" },
+                "toSignIn": { "type": "string" },
+                "toSignUp": { "type": "string" }
+            }
+        },
         "commands": {
             "type": "object",
             "additionalProperties": false,

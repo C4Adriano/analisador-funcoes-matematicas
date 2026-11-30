@@ -7,8 +7,8 @@ import { decimalOptions, formatMessage } from "../Lang/writing.js"
 import { showAlert, showConfirm, showPrompt } from "./io.js"
 
 function withHeading(message: string, type: MessageType): string {
-    if (type === "error") return `=== ${tr("ui.error")} ===\n${message}`
-    return type === "warning" ? `=== ${tr("ui.warning")} ===\n${message}` : message
+    if (type === "error") return `=== ${tr("ui.error")} ===<br>${message}`
+    return type === "warning" ? `=== ${tr("ui.warning")} ===<br>${message}` : message
 }
 
 export async function notify(message = "", { explanation = "", type = "display" }: MessageOptions = {}): Promise<void> {
@@ -23,7 +23,7 @@ export async function notify(message = "", { explanation = "", type = "display" 
 }
 
 export async function isActionConfirmed(message: string, { explanation = "", type = "display" }: { explanation?: string; type?: "display" | "warning" } = {}): Promise<boolean> {
-    return showConfirm(formatMessage(withHeading(message, type), `${explanation}\n\n${tr("ui.confirm")}`))
+    return showConfirm(formatMessage(withHeading(message, type), `${explanation}<br><br>${tr("ui.confirm")}`))
 }
 
 export async function readText(message: string, { explanation = "", placeholder = "" }: Pick<InputOptions, "explanation" | "placeholder"> = {}): Promise<string> {

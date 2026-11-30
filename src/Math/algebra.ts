@@ -1,4 +1,4 @@
-import { isText } from "../Base/checks.js"
+import { isNumber, isText } from "../Base/checks.js"
 import { Config } from "../Base/config.js"
 import { INPUT_FAILED, UNKNOWN_TOKEN } from "../Base/consts.js"
 import { log, power, round } from "../Base/numeric.js"
@@ -25,7 +25,7 @@ function unwrap(result: QuantityResult): Quantity {
 }
 
 function numeric(value: NamedCoefficient): number {
-    return typeof value === "number" ? value : 0
+    return isNumber(value) ? value : 0
 }
 
 function evaluateExpression(expression = ""): ExpressionResult<typeof UNKNOWN_TOKEN> {
@@ -63,10 +63,10 @@ function evaluateExpression(expression = ""): ExpressionResult<typeof UNKNOWN_TO
 
         if (token === "(") return parseGroup()
 
-        if (typeof token === "number") {
+        if (isNumber(token)) {
             consume()
             const suffix = peek(),
-                build: Builder | null = (typeof suffix === "string" ? SUFFIXES.get(suffix) : null) ?? null
+                build: Builder | null = (isText(suffix) ? SUFFIXES.get(suffix) : null) ?? null
             if (build == null) return real(token)
             consume()
             return build(token)
@@ -352,7 +352,7 @@ export async function resolveUnknown(io: AlgebraIO, { a = State.current.numericA
             continue
         }
 
-        if (COEF_KEYS.every(key => typeof solved.value[key] === "number")) return solved.value
+        if (COEF_KEYS.every(key => isNumber(solved.value[key]))) return solved.value
 
         await io.notifyInvalidValues()
         if (await io.confirmChangeValues()) {

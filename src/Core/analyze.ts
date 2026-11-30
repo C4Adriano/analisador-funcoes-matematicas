@@ -11,7 +11,7 @@ import { rangeOptions, resolveFunction } from "../UI/ui.js"
 
 type EquationsReturn = "result" | "nonPoly" | "saved"
 type MenuAction = () => Promise<EquationsReturn> | Promise<void>
-type Sign = "<" | ">"
+type Sign = "&lt;" | "&gt;"
 
 const TRIGONOMETRIC: Partial<Record<FunctionType, (angle: number) => number>> = { sin, cos, tan }
 
@@ -33,17 +33,17 @@ function current(key: Variable): number {
 }
 
 async function domain(belongs = "∈ ℝ", explanation: string = tr("analyze.functionTakeX")): Promise<void> {
-    await notify(`${tr("analyze.domain")} x ${belongs}`, { explanation })
+    await notify(`${tr("analyze.domain")} <var>x</var> ${belongs}`, { explanation })
 }
 
 async function range(belongs = "∈ ℝ", interval = "", explanation: string = tr("analyze.functionTakeY")): Promise<void> {
-    await notify(`${tr("analyze.range")} y ${belongs}`, { explanation: `${explanation} ${interval}` })
+    await notify(`${tr("analyze.range")} <var>y</var> ${belongs}`, { explanation: `${explanation} ${interval}` })
 }
 
 async function xAxis(root: number | null | "constant", explanation = "c", noHave: string = tr("analyze.noRoot")): Promise<void> {
     const intersection = tr("analyze.intersectionXAxis")
 
-    if (root === "constant") explanation === "0" ? await notify(`${intersection} ∃∞ x ∈ ℝ`, { explanation: "y = 0 ⇒ ∀ x ∈ ℝ" }) : await notify(`${intersection} ∄! x ∈ ℝ`, { explanation: "y = c ∧ c ≠ 0 ⇒ ∄ x" })
+    if (root === "constant") explanation === "0" ? await notify(`${intersection} ∃∞ <var>x</var> ∈ ℝ`, { explanation: "<var>y</var> = 0 ⇒ ∀ <var>x</var> ∈ ℝ" }) : await notify(`${intersection} ∄! <var>x</var> ∈ ℝ`, { explanation: "<var>y</var> = c ∧ c ≠ 0 ⇒ ∄ <var>x</var>" })
     else if (root == null) await notify(`${intersection} ∄`, { explanation: noHave })
     else await notify(`${intersection} (${decimalOptions(root)}, 0)`, { explanation: `${tr("analyze.rootPoint")} (${explanation}, 0)` })
 }
@@ -53,25 +53,25 @@ async function yAxis(point: number | "∄" = 0, kind = "c", explanation = "c"): 
 }
 
 async function resolveXValues({ a = current("a"), b = current("b"), c = current("c") }: NumericCoefficientsFor<Variable> = {}, kind: FunctionType = "poly"): Promise<void> {
-    const x: number | typeof INPUT_FAILED = await input("x = ", { placeholder: "0", type: "number" })
+    const x: number | typeof INPUT_FAILED = await input("<var>x</var> = ", { placeholder: "0", type: "number" })
     if (x === INPUT_FAILED) return
 
-    const message = `${tr("analyze.sinceX") + decimalOptions(x)}, y = `
+    const message = `${tr("analyze.sinceX") + decimalOptions(x)}, <var>y</var> = `
 
-    if (kind === "poly") await notify(`${message}${formatReal(a * x ** 2 + b * x + c)}`, { explanation: `y = ${a === 0 ? "" : "a · x² + "}${b === 0 ? "" : "b · x + "}c` })
-    else if (kind === "exp") await notify(`${message}${formatReal(b * a ** x + c)}`, { explanation: "y = b × aˣ + c" })
-    else if (kind === "log") x > 0 && isLogBase(a) ? await notify(`${message}${formatReal(b * log(x, a) + c)}`, { explanation: "y = b × logₐ(x) + c" }) : await notify(`${message} ∄! y ∈ ℝ`, { explanation: "x ≤ 0 ⇒ logₐ(x) ∉ ℝ" })
+    if (kind === "poly") await notify(`${message}${formatReal(a * x ** 2 + b * x + c)}`, { explanation: `<var>y</var> = ${a === 0 ? "" : "a · <var>x</var>² + "}${b === 0 ? "" : "b · <var>x</var> + "}c` })
+    else if (kind === "exp") await notify(`${message}${formatReal(b * a ** x + c)}`, { explanation: "<var>y</var> = b × aˣ + c" })
+    else if (kind === "log") x > 0 && isLogBase(a) ? await notify(`${message}${formatReal(b * log(x, a) + c)}`, { explanation: "<var>y</var> = b × logₐ(<var>x</var>) + c" }) : await notify(`${message} ∄! <var>y</var> ∈ ℝ`, { explanation: "<var>x</var> ≤ 0 ⇒ logₐ(<var>x</var>) ∉ ℝ" })
     else {
         const trig: ((angle: number) => number) | null = TRIGONOMETRIC[kind] ?? null,
             angle: number = fromUnit(a * x)
 
         if (trig == null) await notify(tr("analyze.notTrigonometric"), { explanation: tr("algebra.underConstruction") })
-        else await notify(`${message}${formatReal(b * trig(angle) + c)}`, { explanation: `y = b × ${kind}(a · x) + c` })
+        else await notify(`${message}${formatReal(b * trig(angle) + c)}`, { explanation: `<var>y</var> = b × ${kind}(a · <var>x</var>) + c` })
     }
 }
 
 async function resolveYValues({ a = current("a"), b = current("b"), c = current("c") }: NumericCoefficientsFor<Variable> = {}, kind: FunctionType = "poly"): Promise<void> {
-    const y: number | typeof INPUT_FAILED = await input("y = ", { placeholder: "0", type: "number" })
+    const y: number | typeof INPUT_FAILED = await input("<var>y</var> = ", { placeholder: "0", type: "number" })
     if (y === INPUT_FAILED) return
 
     const message = `${tr("analyze.sinceY2") + decimalOptions(y)},`
@@ -80,16 +80,16 @@ async function resolveYValues({ a = current("a"), b = current("b"), c = current(
         if (a !== 0) {
             const [Δ, r1, r2] = calculateDelta({ a, b, c: subtract(c, y) }),
                 [x1, x2] = [formatReal(r1), formatReal(r2)]
-            await showDelta(Δ, `${message} ∄! x ∈ ℝ`, `${message} x = ${x1}`, `${message} x₁ = ${x1}, x₂ = ${x2}`, true)
-        } else if (b === 0) {
-            y === c ? await notify(`${message} ∃∞ x ∈ ℝ`, { explanation: "y = c ⇒ ∀ x ∈ ℝ" }) : await notify(`${message} ∄! x ∈ ℝ`, { explanation: "y ≠ c ⇒ ∄ x" })
-        } else {
-            await notify(`${message} x = ${formatReal(round(divide(subtract(y, c), b)))}`, { explanation: "x = (y − c) / b" })
-        }
+            await showDelta(Δ, `${message} ∄! <var>x</var> ∈ ℝ`, `${message} <var>x</var> = ${x1}`, `${message} <var>x</var>₁ = ${x1}, <var>x</var>₂ = ${x2}`, true)
+        } else if (b === 0) y === c ? await notify(`${message} ∃∞ <var>x</var> ∈ ℝ`, { explanation: "<var>y</var> = c ⇒ ∀ <var>x</var> ∈ ℝ" }) : await notify(`${message} ∄! <var>x</var> ∈ ℝ`, { explanation: "y ≠ c ⇒ ∄ <var>x</var>" })
+        else await notify(`${message} <var>x</var> = ${formatReal(round(divide(subtract(y, c), b)))}`, { explanation: "<var>x</var> = (<var>y</var> − c) / b" })
     } else if (kind === "exp" || kind === "log") {
         const exponent = subtract(y, c) / b
-        if (kind === "exp") exponent > 0 && isLogBase(a) ? await notify(`${message} x = ${formatReal(round(divide(ln(exponent), ln(a))))}`, { explanation: "x = ln((y − c) / b) / ln(a)" }) : await notify(`${message} ∄! x ∈ ℝ`, { explanation: "(y − c) / b ≤ 0 ⇒ ∄ x ∈ ℝ" })
-        else await notify(`${message} x = ${formatReal(round(a ** exponent))}`, { explanation: "x = a⁽⁽ʸ⁻ᶜ⁾⁄ᵇ⁾" })
+        if (kind === "exp")
+            exponent > 0 && isLogBase(a)
+                ? await notify(`${message} <var>x</var> = ${formatReal(round(divide(ln(exponent), ln(a))))}`, { explanation: "<var>x</var> = ln((<var>y</var> − c) / b) / ln(a)" })
+                : await notify(`${message} ∄! <var>x</var> ∈ ℝ`, { explanation: "(<var>y</var> − c) / b ≤ 0 ⇒ ∄ <var>x</var> ∈ ℝ" })
+        else await notify(`${message} <var>x</var> = ${formatReal(round(a ** exponent))}`, { explanation: "<var>x</var> = a⁽⁽ʸ⁻ᶜ⁾⁄ᵇ⁾" })
     } else await notify(tr("analyze.notTrigonometric"), { explanation: tr("algebra.underConstruction") })
 }
 
@@ -107,11 +107,11 @@ async function resolveEquations(first: NumericCoefficients, second: NumericCoeff
         c: number = subtract(first.c, second.c)
 
     if (a === 0 && b === 0) c === 0 ? await notify(tr("algebra.constantCoincide"), { explanation: tr("algebra.constantCoincideExp") }) : await notify(tr("algebra.constantDistinct"), { explanation: tr("algebra.constantDistinctExp") })
-    else if (a === 0) await notify(tr("algebra.oneRoot", { x: formatReal(round(negate(c) / b)) }), { explanation: "x = −c / b" })
+    else if (a === 0) await notify(tr("algebra.oneRoot", { x: formatReal(round(negate(c) / b)) }), { explanation: "<var>x</var> = −c / b" })
     else {
         const [Δ, r1, r2] = calculateDelta({ a, b, c }),
             [x1, x2] = [formatReal(r1), formatReal(r2)]
-        await showDelta(Δ, `${tr("algebra.quadraticDistinct")}\n${complexRoots(a, b, Δ)}`, tr("algebra.oneRoot", { x: x1 }), tr("algebra.twoRoots", { x1, x2 }))
+        await showDelta(Δ, `${tr("algebra.quadraticDistinct")}<br>${complexRoots(a, b, Δ)}`, tr("algebra.oneRoot", { x: x1 }), tr("algebra.twoRoots", { x1, x2 }))
     }
 }
 
@@ -150,14 +150,14 @@ function calculateRoot({ a = current("a"), b = current("b"), c = current("c") }:
 }
 
 async function showRoot(root: number | null, explanation = "c", noHave = ""): Promise<void> {
-    await notify(`${tr("analyze.realRoot")} ${root == null ? "∄! x ∈ ℝ" : `x = ${decimalOptions(root)}`}`, { explanation: root == null ? noHave : tr("analyze.theRootIs") + explanation })
+    await notify(`${tr("analyze.realRoot")} ${root == null ? "∄! <var>x</var> ∈ ℝ" : `<var>x</var> = ${decimalOptions(root)}`}`, { explanation: root == null ? noHave : tr("analyze.theRootIs") + explanation })
 }
 
 function complexRoots(a: number, b: number, Δ: number): string {
     if (Δ >= 0) return ""
     const re: string = formatReal(round(negate(b) / (2 * a))),
         im: string = formatReal(round(Math.sqrt(negate(Δ)) / (2 * Math.abs(a))))
-    return `x₁ = ${re} − ${im}i, x₂ = ${re} + ${im}i`
+    return `<var>x</var>₁ = ${re} − ${im}<var>i</var>, <var>x</var>₂ = ${re} + ${im}<var>i</var>`
 }
 
 function calculateDelta({ a, b, c }: NumericCoefficients): [Δ: number, r1: number | null, r2: number | null] {
@@ -179,8 +179,8 @@ function calculateDelta({ a, b, c }: NumericCoefficients): [Δ: number, r1: numb
 }
 
 async function showDelta(Δ = 0, lower = "", equal = "", higher = "", hasY = false): Promise<void> {
-    const [message, suffix] = Δ < 0 ? [lower, "< 0 ⇒ x ∉ ℝ"] : Δ === 0 ? [equal, "= 0 ⇒ x = (−b) / (2 · a)"] : [higher, "> 0 ⇒ x₁, x₂ = (−b ± √Δ) / (2 · a)"]
-    await notify(message, { explanation: `Δ = b² − 4 · a · ${hasY ? "(c − y)" : "c"} ⇒ Δ ${suffix}` })
+    const [message, suffix] = Δ < 0 ? [lower, "< 0 ⇒ <var>x</var> ∉ ℝ"] : Δ === 0 ? [equal, "= 0 ⇒ <var>x</var> = (−b) / (2 · a)"] : [higher, "> 0 ⇒ <var>x</var>₁, <var>x</var>₂ = (−b ± √Δ) / (2 · a)"]
+    await notify(message, { explanation: `Δ = b² − 4 · a · ${hasY ? "(c − <var>y</var>)" : "c"} ⇒ Δ ${suffix}` })
 }
 
 function vertex(a: number, b: number, Δ: number): [x: number | null, y: number | null] {
@@ -212,7 +212,9 @@ function amplitudeRange(b: number, c: number): string {
 
 async function verticalAsymptote(a = 0): Promise<void> {
     const label = tr("analyze.verticalAsymptote")
-    a === 0 ? await notify(`${label} ∄`, { explanation: tr("analyze.noAsymptote") }) : await notify(`${label} x = (π / 2 + n · π) / a, n ∈ ℤ`, { explanation: `tan(a · x) ${tr("analyze.undefinedAsymptote")} cos(a · x) = 0, ${tr("analyze.ie")} a · x = π / 2 + n · π` })
+    a === 0
+        ? await notify(`${label} ∄`, { explanation: tr("analyze.noAsymptote") })
+        : await notify(`${label} <var>x</var> = (π / 2 + n · π) / a, n ∈ ℤ`, { explanation: `tan(a · <var>x</var>) ${tr("analyze.undefinedAsymptote")} cos(a · <var>x</var>) = 0, ${tr("analyze.ie")} a · <var>x</var> = π / 2 + n · π` })
 }
 
 async function signTrig(): Promise<void> {
@@ -220,31 +222,31 @@ async function signTrig(): Promise<void> {
 }
 
 async function signConstant({ c = current("c") }: NumericCoefficientsFor<"c"> = {}): Promise<void> {
-    const sign: Sign | "=" = c === 0 ? "=" : c > 0 ? ">" : "<"
-    await notify(`ƒ(x) ${sign} 0, ∀ x ∈ ℝ`, { explanation: `c ${sign} 0 ⇒ ƒ(x) ${sign} 0 ⇒ ∀ x ∈ ℝ` })
+    const sign: Sign | "=" = c === 0 ? "=" : c > 0 ? "&lt;" : "&gt;"
+    await notify(`ƒ(<var>x</var>) ${sign} 0, ∀ <var>x</var> ∈ ℝ`, { explanation: `c ${sign} 0 ⇒ ƒ(<var>x</var>) ${sign} 0 ⇒ ∀ <var>x</var> ∈ ℝ` })
 }
 
 async function signAffine({ b = current("b"), c = current("c") }: NumericCoefficientsFor<"b" | "c"> = {}): Promise<void> {
-    const sign: Sign = b > 0 ? ">" : "<"
-    await notify(rootSigns(sign, formatReal(calculateRoot({ a: 0, b, c }))), { explanation: `b ${sign} 0 ⇒ ƒ(x) ${tr(b > 0 ? "analyze.increasing" : "analyze.decreasing")}` })
+    const sign: Sign = b > 0 ? "&lt;" : "&gt;"
+    await notify(rootSigns(sign, formatReal(calculateRoot({ a: 0, b, c }))), { explanation: `b ${sign} 0 ⇒ ƒ(<var>x</var>) ${tr(b > 0 ? "analyze.increasing" : "analyze.decreasing")}` })
 }
 
 function rootSigns(sign: Sign, root: string): string {
-    return `ƒ(x) > 0 ${tr("analyze.if")} x ${sign} ${root}\nƒ(x) = 0 ${tr("analyze.in")} x = ${root}\nƒ(x) < 0 ${tr("analyze.if")} x ${sign === ">" ? "<" : ">"} ${root}`
+    return `ƒ(<var>x</var>) > 0 ${tr("analyze.if")} <var>x</var> ${sign} ${root}<br>ƒ(<var>x</var>) = 0 ${tr("analyze.in")} <var>x</var> = ${root}<br>ƒ(<var>x</var>) < 0 ${tr("analyze.if")} <var>x</var> ${sign === "&lt;" ? "&gt;" : "&lt;"} ${root}`
 }
 
 async function signQuadratic({ a = current("a"), b = current("b"), c = current("c") }: NumericCoefficientsFor<Variable> = {}): Promise<void> {
-    const sign: Sign = a > 0 ? ">" : "<",
+    const sign: Sign = a > 0 ? "&lt;" : "&gt;",
         [Δ, r1, r2] = calculateDelta({ a, b, c }),
         [x1, x2] = [formatReal(r1), formatReal(r2)]
 
-    if (Δ < 0) await notify(`ƒ(x) ${sign} 0, ∀ x ∈ ℝ`, { explanation: `a ${sign} 0 ∧ Δ < 0 ⇒ ƒ(x) ${sign} 0, ∀ x ∈ ℝ` })
-    else if (Δ === 0) await notify(`ƒ(x) ${sign} 0, ${tr("analyze.exceptIn")} x = ${x1}`, { explanation: `a ${sign} 0 ∧ Δ = 0 ⇒ ƒ(x) ${sign} 0, x ≠ ${x1}` })
+    if (Δ < 0) await notify(`ƒ(<var>x</var>) ${sign} 0, ∀ <var>x</var> ∈ ℝ`, { explanation: `a ${sign} 0 ∧ Δ < 0 ⇒ ƒ(<var>x</var>) ${sign} 0, ∀ <var>x</var> ∈ ℝ` })
+    else if (Δ === 0) await notify(`ƒ(<var>x</var>) ${sign} 0, ${tr("analyze.exceptIn")} <var>x</var> = ${x1}`, { explanation: `a ${sign} 0 ∧ Δ = 0 ⇒ ƒ(<var>x</var>) ${sign} 0, <var>x</var> ≠ ${x1}` })
     else {
         const inside = `${x1} < x < ${x2}`,
             outside = `x < ${x1} ∨ x > ${x2}`,
             [positive, negative] = a < 0 ? [inside, outside] : [outside, inside]
-        await notify(`ƒ(x) > 0 ${tr("analyze.if")} ${positive}\nƒ(x) = 0 ${tr("analyze.in")} x = ${x1} ∨ x = ${x2}\nƒ(x) < 0 ${tr("analyze.if")} ${negative}`, { explanation: `a ${sign} 0 ∧ Δ > 0` })
+        await notify(`ƒ(<var>x</var>) > 0 ${tr("analyze.if")} ${positive}<br>ƒ(<var>x</var>) = 0 ${tr("analyze.in")} <var>x</var>₁ = ${x1} ∨ <var>x</var>₂ = ${x2}<br>ƒ(<var>x</var>) < 0 ${tr("analyze.if")} ${negative}`, { explanation: `a ${sign} 0 ∧ Δ > 0` })
     }
 }
 
@@ -252,17 +254,17 @@ async function signExponential({ a = current("a"), b = current("b"), c = current
     const exponent: number | null = finite(negate(c) / b)
 
     if (exponent != null && exponent > 0) {
-        const sign: Sign = (a < 1 && b < 0) || (a > 1 && b > 0) ? ">" : "<"
-        await notify(rootSigns(sign, formatReal(calculateRoot({ a, b, c }, "exp"))), { explanation: `${sign === ">" ? "(a < 1 ∧ b < 0) ∨ (a > 1 ∧ b > 0)" : "(a > 1 ∧ b < 0) ∨ (a < 1 ∧ b > 0)"} ∧ (−c) / b > 0` })
+        const sign: Sign = (a < 1 && b < 0) || (a > 1 && b > 0) ? "&lt;" : "&gt;"
+        await notify(rootSigns(sign, formatReal(calculateRoot({ a, b, c }, "exp"))), { explanation: `${sign === "&lt;" ? "(a < 1 ∧ b < 0) ∨ (a > 1 ∧ b > 0)" : "(a > 1 ∧ b < 0) ∨ (a < 1 ∧ b > 0)"} ∧ (−c) / b > 0` })
     } else {
-        const sign: Sign = b > 0 ? ">" : "<"
-        await notify(`ƒ(x) ${sign} 0, ∀ x ∈ ℝ`, { explanation: `${tr("analyze.accordingTo")} b ${sign} 0 ∧ (−c) / b ≤ 0` })
+        const sign: Sign = b > 0 ? "&lt;" : "&gt;"
+        await notify(`ƒ(<var>x</var>) ${sign} 0, ∀ <var>x</var> ∈ ℝ`, { explanation: `${tr("analyze.accordingTo")} b ${sign} 0 ∧ (−c) / b ≤ 0` })
     }
 }
 
 async function signLogarithmic({ a = current("a"), b = current("b"), c = current("c") }: NumericCoefficientsFor<Variable> = {}): Promise<void> {
-    const sign: Sign = (a < 1 && b < 0) || (a > 1 && b > 0) ? ">" : "<"
-    await notify(rootSigns(sign, formatReal(calculateRoot({ a, b, c }, "log"))), { explanation: sign === ">" ? "(a < 1 ∧ b < 0) ∨ (a > 1 ∧ b > 0)" : "(a > 1 ∧ b < 0) ∨ (a < 1 ∧ b > 0)" })
+    const sign: Sign = (a < 1 && b < 0) || (a > 1 && b > 0) ? "&lt;" : "&gt;"
+    await notify(rootSigns(sign, formatReal(calculateRoot({ a, b, c }, "log"))), { explanation: sign === "&lt;" ? "(a < 1 ∧ b < 0) ∨ (a > 1 ∧ b > 0)" : "(a > 1 ∧ b < 0) ∨ (a < 1 ∧ b > 0)" })
 }
 
 const BASE_OPTIONS: TranslationKey[] = ["analyze.options.domain", "analyze.options.range", "analyze.options.xIntersection", "analyze.options.yIntersection", "analyze.options.xValues", "analyze.options.yValues", "analyze.options.signAnalysis", "analyze.options.functionEquations"]
@@ -285,7 +287,7 @@ export async function resolveAffine({ b = current("b"), c = current("c") }: Nume
 
     await runAnalysisMenu(coefs, "poly", ["analyze.options.slope", "analyze.options.root"], {
         1: { 1: async () => curve(0, coefs.b), 2: async () => showRoot(root, "(−c) / b"), 3: async () => domain(), 4: async () => range(), 5: async () => xAxis(root, "(−c) / b") },
-        2: { 1: async () => yAxis(coefs.c, "bx + c", "c"), 2: async () => resolveXValues(coefs), 3: async () => resolveYValues(coefs), 4: async () => resolveSign(coefs), 5: async () => saveEquations(coefs) },
+        2: { 1: async () => yAxis(coefs.c, "b<var>x</var> + c", "c"), 2: async () => resolveXValues(coefs), 3: async () => resolveYValues(coefs), 4: async () => resolveSign(coefs), 5: async () => saveEquations(coefs) },
     })
 }
 
@@ -301,7 +303,7 @@ export async function resolveQuadratic({ a = current("a"), b = current("b"), c =
     await runAnalysisMenu(coefs, "poly", ["analyze.options.concavity", "analyze.options.root", "analyze.options.vertex"], {
         1: {
             1: async () => curve(coefs.a),
-            2: async () => showDelta(Δ, `${tr("analyze.noRoots")}\n${complexRoots(coefs.a, coefs.b, Δ)}`, tr("analyze.oneRoot", { x: x1 }), tr("analyze.twoRoots", { x1, x2 })),
+            2: async () => showDelta(Δ, `${tr("analyze.noRoots")}<br>${complexRoots(coefs.a, coefs.b, Δ)}`, tr("analyze.oneRoot", { x: x1 }), tr("analyze.twoRoots", { x1, x2 })),
             3: async (): Promise<void> => {
                 await notify(tr("analyze.vertexPoint", { p1: xV, p2: yV }), { explanation: tr("analyze.vertexExp") })
             },
@@ -310,7 +312,7 @@ export async function resolveQuadratic({ a = current("a"), b = current("b"), c =
         },
         2: {
             1: async () => showDelta(Δ, tr("analyze.noIntersectionXAxis"), tr("analyze.oneIntersectionXAxis", { p: x1 }), tr("analyze.twoIntersectionsXAxis", { p1: x1, p2: x2 })),
-            2: async () => yAxis(coefs.c, "ax² + bx + c", "c"),
+            2: async () => yAxis(coefs.c, "a<var>x</var>² + b<var>x</var> + c", "c"),
             3: async () => resolveXValues(coefs),
             4: async () => resolveYValues(coefs),
             5: async () => resolveSign(coefs),
@@ -362,7 +364,7 @@ export async function resolveSine({ a = current("a"), b = current("b"), c = curr
             4: async () => range(amplitudeRange(coefs.b, coefs.c), "", "−|b| + c ≤ y ≤ |b| + c"),
             5: async () => xAxis(round(toUnit(Math.asin(negate(coefs.c) / coefs.b)) / coefs.a), "arcsin(−c / b) / a", `|(−c / b)| > 1, ${tr("analyze.withoutRoot")}`),
         },
-        2: { 1: async () => yAxis(coefs.c, "b × sin(a · x) + c", "c"), 2: async () => resolveXValues(coefs, "sin"), 3: async () => resolveYValues(coefs, "sin"), 4: async () => resolveSign(coefs, "sin"), 5: async () => saveEquations(coefs, "sin") },
+        2: { 1: async () => yAxis(coefs.c, "b × sin(a · <var>x</var>) + c", "c"), 2: async () => resolveXValues(coefs, "sin"), 3: async () => resolveYValues(coefs, "sin"), 4: async () => resolveSign(coefs, "sin"), 5: async () => saveEquations(coefs, "sin") },
     })
 }
 
@@ -378,7 +380,7 @@ export async function resolveCosine({ a = current("a"), b = current("b"), c = cu
             4: async () => range(amplitudeRange(coefs.b, coefs.c), "", "−|b| + c ≤ y ≤ |b| + c"),
             5: async () => xAxis(round(toUnit(Math.acos(negate(coefs.c) / coefs.b)) / coefs.a), "arccos(−c / b) / a", `|(−c / b)| > 1, ${tr("analyze.withoutRoot")}`),
         },
-        2: { 1: async () => yAxis(add(coefs.b, coefs.c), "b × cos(a · x) + c", "b + c"), 2: async () => resolveXValues(coefs, "cos"), 3: async () => resolveYValues(coefs, "cos"), 4: async () => resolveSign(coefs, "cos"), 5: async () => saveEquations(coefs, "cos") },
+        2: { 1: async () => yAxis(add(coefs.b, coefs.c), "b × cos(a · <var>x</var>) + c", "b + c"), 2: async () => resolveXValues(coefs, "cos"), 3: async () => resolveYValues(coefs, "cos"), 4: async () => resolveSign(coefs, "cos"), 5: async () => saveEquations(coefs, "cos") },
     })
 }
 
@@ -388,7 +390,7 @@ export async function resolveTangent({ a = current("a"), b = current("b"), c = c
 
     await runAnalysisMenu(coefs, "tan", ["analyze.options.verticalAsymptote", "analyze.options.period"], {
         1: { 1: async () => verticalAsymptote(coefs.a), 2: async () => showPeriod(coefs.a, true), 3: async () => domain(), 4: async () => range(), 5: async () => xAxis(round(toUnit(Math.atan(negate(coefs.c)) / coefs.b) / coefs.a), "arctan(−c / b) / a") },
-        2: { 1: async () => yAxis(coefs.c, "b × tan(a · x) + c", "c"), 2: async () => resolveXValues(coefs, "tan"), 3: async () => resolveYValues(coefs, "tan"), 4: async () => resolveSign(coefs, "tan"), 5: async () => saveEquations(coefs, "tan") },
+        2: { 1: async () => yAxis(coefs.c, "b × tan(a · <var>x</var>) + c", "c"), 2: async () => resolveXValues(coefs, "tan"), 3: async () => resolveYValues(coefs, "tan"), 4: async () => resolveSign(coefs, "tan"), 5: async () => saveEquations(coefs, "tan") },
     })
 }
 
@@ -403,8 +405,8 @@ async function runAnalysisMenu(coefs: NumericCoefficients, kind: FunctionType, e
         page = Math.min(Math.max(page, 1), total)
         const currentPage = page,
             answer = await rangeOptions(
-                `=== ${tr("ui.menu")} ===\n${tr("ui.page", { page: currentPage, total })}\n${tr("main.whatWant")}${Array.from({ length: 5 }, (_, index) => `\n${index + 1} = ${list.at(index + 5 * (currentPage - 1))}`).join("")}` +
-                    `\n----------------\n6 = ${tr("main.review")} | 7 = ${tr("main.change")} | 8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`,
+                `=== ${tr("ui.menu")} ===<br>${tr("ui.page", { page: currentPage, total })}<br>${tr("main.whatWant")}${Array.from({ length: 5 }, (_, index) => `<br>${index + 1} = ${list.at(index + 5 * (currentPage - 1))}`).join("")}` +
+                    `<hr>6 = ${tr("main.review")} | 7 = ${tr("main.change")} | 8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`,
                 { commands: true, max: 9, min: 0 },
             )
 

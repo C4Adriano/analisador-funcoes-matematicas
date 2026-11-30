@@ -93,6 +93,19 @@
         "verticalAsymptote": "Vertical Asymptote: ",
         "withoutRoot": "without a real Root"
     },
+    "auth": {
+        "confirmEmail": "Account created. Check your email to confirm your sign-up.",
+        "email": "Email",
+        "failed": "Could not complete the request.",
+        "loggedAs": "Signed in as",
+        "name": "Name",
+        "password": "Password",
+        "signIn": "Sign in",
+        "signOut": "Sign out",
+        "signUp": "Create account",
+        "toSignIn": "Already have an account? Sign in",
+        "toSignUp": "No account? Create one"
+    },
     "commands": {
         "author": "Author: ",
         "back": "Back",

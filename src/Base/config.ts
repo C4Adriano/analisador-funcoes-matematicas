@@ -1,18 +1,20 @@
-import { PRECISIONS } from "./quantity.js"
-import { readStorage, removeStorage, writeStorage } from "./storage.js"
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports
+import { readRow, removeRow, writeRow } from "../Data/profile.js"
+import { isText } from "./checks.js"
+import { emitChange } from "./events.js"
+import { PLACES, PRECISIONS } from "./quantity.js"
 
 export type ConfigType = { [K in keyof ConfigStore as ConfigStore[K] extends (...parameters: never[]) => unknown ? never : K]: ConfigStore[K] }
 export type ConfigKey = keyof ConfigType
 
-const STORAGE_PREFIX = "config.",
-    TOGGLE_KEYS = ["exitConfirm", "implicitMulti", "inputConfirm", "showAccents", "showErrors", "showExplanations", "showUnicode", "showWelcome"] as const satisfies readonly ConfigKey[],
+const TOGGLE_KEYS = ["exitConfirm", "implicitMulti", "inputConfirm", "showAccents", "showErrors", "showExplanations", "showUnicode", "showWelcome"] as const satisfies readonly ConfigKey[],
     TOGGLE = new Set(["on", "off"]),
+    PLACE_SET: ReadonlySet<unknown> = new Set(PLACES),
     PRECISION_SET: ReadonlySet<unknown> = new Set(PRECISIONS),
-    LEGACY_KEYS = ["config", "configVersao", "configVersion"] as const,
     VALID_VALUES: Partial<Record<ConfigKey, ReadonlySet<unknown>>> = {
         ...Object.fromEntries(TOGGLE_KEYS.map(key => [key, TOGGLE])),
         angleUnit: new Set(["deg", "rad"]),
-        decimalPlaces: new Set([3, 4, 5, 6, 7, 8, 9, 10]),
+        decimalPlaces: PLACE_SET,
         decimalSeparator: new Set(["comma", "dot"]),
         divPrecision: PRECISION_SET,
         language: new Set(["pt-br", "pt-pt", "en-us", "en-gb", "es-419", "es-es"]),
@@ -50,32 +52,40 @@ class ConfigStore {
     public showWelcome: Toggle = "off"
     public textCase: TextCase = "default"
 
-    public load(): LoadOptions {
-        for (const key of LEGACY_KEYS) removeStorage(key)
-
+    public apply(values: Readonly<Record<string, unknown>>): LoadOptions {
         const defaults = new ConfigStore()
         let hasFound = false
 
         for (const key of Object.keys(defaults) as ConfigKey[]) {
-            const raw = readStorage(STORAGE_PREFIX + key)
-            if (raw == null) continue
+            if (!Object.hasOwn(values, key)) continue
 
             hasFound = true
-            const value = typeof defaults[key] === "number" ? Number(raw) : raw
+            const value: unknown = values[key]
 
-            isValidConfig(key, value, defaults[key]) ? Object.assign(this, { [key]: value }) : console.warn(`[Config] Invalid value ${JSON.stringify(raw)} for "${key}"; using default ${JSON.stringify(defaults[key])}.`)
+            if (isValidConfig(key, value, defaults[key])) Object.assign(this, { [key]: value })
+            else console.warn(`[Config] Invalid value ${JSON.stringify(value)} for "${key}"; using default ${JSON.stringify(defaults[key])}.`)
         }
 
         return hasFound ? "loaded" : "empty"
     }
 
-    public save(): void {
-        for (const [key, value] of Object.entries(this)) writeStorage(STORAGE_PREFIX + key, String(value))
+    public async load(): Promise<LoadOptions> {
+        const row: Record<string, unknown> | null = await readRow("configs")
+
+        return row === null ? "empty" : this.apply(Object.fromEntries(Object.entries(row).map(([key, value]: [string, unknown]): [string, unknown] => [key.replaceAll(/_([a-z])/gv, (_match: string, letter: string): string => letter.toUpperCase()), value])))
     }
 
-    public reset(): void {
-        for (const key of Object.keys(this)) removeStorage(STORAGE_PREFIX + key)
+    public async save(): Promise<void> {
+        emitChange()
+
+        await writeRow("configs", Object.fromEntries(Object.entries(this).map(([key, value]: [string, unknown]): [string, unknown] => [key.replaceAll(/[A-Z]/gv, (letter: string): string => `_${letter.toLowerCase()}`), value])))
+    }
+
+    public async reset(): Promise<void> {
         Object.assign(this, new ConfigStore())
+        emitChange()
+
+        await removeRow("configs")
     }
 }
 
@@ -83,5 +93,5 @@ export const Config = new ConfigStore(),
     DEFAULT_CONFIG: Readonly<ConfigType> = Object.freeze(new ConfigStore())
 
 export function isConfigKey(value: unknown): value is ConfigKey {
-    return typeof value === "string" && Object.hasOwn(DEFAULT_CONFIG, value)
+    return isText(value) && Object.hasOwn(DEFAULT_CONFIG, value)
 }

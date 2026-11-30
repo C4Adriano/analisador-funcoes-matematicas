@@ -22,13 +22,20 @@ jobs:
               with:
                   node-version: 24
                   cache: npm
+            - uses: actions/setup-python@v6
+              with:
+                  python-version: "3.14"
             - run: npm ci
-            - run: npm run build
-            - run: npm run build:css
-            - run: mkdir _site
-            - run: rsync -a --exclude=node_modules --exclude=.git --exclude=.github --exclude=_site ./ _site/
+            - run: npm run i18n
+            - run: npm run lint:deep
+            - run: npm run typecheck
+            - run: npm run build:web
+              env:
+                  VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+                  VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+            - run: cp dist/web/index.html dist/web/404.html
             - uses: actions/upload-pages-artifact@v3
               with:
-                  path: _site
+                  path: dist/web
             - id: deployment
               uses: actions/deploy-pages@v4

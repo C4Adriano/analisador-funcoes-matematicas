@@ -1,0 +1,60 @@
+.theme-button,
+.font-button {
+    padding: var(--global-space-xs) var(--global-space-sm);
+    border-radius: var(--global-radius-sm);
+    background-color: var(--nav-bg);
+    color: var(--nav-link-color);
+    cursor: pointer;
+    text-decoration: none;
+    transition:
+        background-color var(--global-speed),
+        color var(--global-speed);
+}
+
+.theme-button:hover,
+.font-button:hover {
+    background-color: var(--nav-link-hover-bg);
+    color: var(--nav-link-hover-color);
+}
+
+form {
+    display: grid;
+    gap: var(--global-space-md);
+}
+
+form label {
+    display: grid;
+    gap: var(--global-space-xs);
+    font-weight: 600;
+}
+
+input,
+button {
+    width: 100%;
+    padding: var(--global-space-sm);
+    border: 1px solid var(--global-border-color);
+    border-radius: var(--global-radius-sm);
+    background-color: var(--bg-color);
+}
+
+button {
+    border: 0;
+    background: linear-gradient(90deg, var(--accent-color), var(--accent-strong));
+    color: #ffffff;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+button:hover {
+    filter: brightness(1.05);
+}
+
+#io-actions {
+    display: flex;
+    gap: var(--global-space-sm);
+}
+
+#io-actions button {
+    width: auto;
+    flex: 1;
+}

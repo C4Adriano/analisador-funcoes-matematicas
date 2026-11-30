@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import type { PLACES, PRECISIONS } from "./Base/quantity.js"
 import type PtBR from "./Lang/i18n/pt-BR.js"
 
@@ -78,7 +79,7 @@ declare global {
     type PlaceholdersOf<K extends TranslationKey> = ExtractPlaceholders<ResolveValue<PtBRShape, K> & string>
     type ParametersOf<K extends TranslationKey> = [PlaceholdersOf<K>] extends [never] ? undefined : Record<PlaceholdersOf<K>, string | number>
     type TranslationParameters<K extends TranslationKey = TranslationKey> = K extends TranslationKey ? (ParametersOf<K> extends undefined ? [key: K] : [key: K, params: ParametersOf<K>]) : never
-    type ErrorCode = Extract<TranslationKey, `errors.${string}`>
+    type TranslationErrorCode = Extract<TranslationKey, `errors.${string}`>
 
     interface ValidResult<TValue> {
         kind: "valid"
@@ -94,7 +95,7 @@ declare global {
     }
 
     type SimpleResult<TValue = unknown> = ValidResult<TValue> | InvalidResult
-    type NotedResult<TValue = unknown, TError = ErrorCode> = SimpleResult<TValue> | NoteResult<TValue, TError>
+    type NotedResult<TValue = unknown, TError = TranslationErrorCode> = SimpleResult<TValue> | NoteResult<TValue, TError>
 
     type Kind = "real" | "complex" | "angle"
     type Operator = "+" | "-" | "*" | "/" | "^"
@@ -122,8 +123,8 @@ declare global {
 
     type Quantity = RealQuantity | ComplexQuantity | AngleQuantity
     type Of<K extends Kind> = Extract<Quantity, { kind: K }>
-    type Outcome = Quantity | "divZero"
-    type Handler = (left: Quantity, right: Quantity) => Outcome
+    type MessageOutcome = Quantity | "divZero"
+    type Handler = (left: Quantity, right: Quantity) => MessageOutcome
     type UnaryHandler = (argument: Quantity) => Quantity
     type Builder = (value: number) => Quantity
 
@@ -136,8 +137,43 @@ declare global {
     }
 
     type QuantityResult = Invalid | { kind: "valid"; value: Quantity }
-    type OperationTable = Record<Operator, { [L in Kind]?: { [R in Kind]?: (left: Of<L>, right: Of<R>) => Outcome } }>
+    type OperationTable = Record<Operator, { [L in Kind]?: { [R in Kind]?: (left: Of<L>, right: Of<R>) => MessageOutcome } }>
     type FunctionTable = Record<FunctionName, { [K in Kind]?: (argument: Of<K>) => Quantity }>
     type ExpressionError = Invalid | { kind: "notReal"; actual: Kind }
     type ExpressionResult<Name extends symbol> = { kind: "valid"; value: Quantity } | { kind: "symbol"; name: Name } | { kind: "invalid"; error: Invalid | null }
+
+    interface ImportMetaEnv {
+        // eslint-disable-next-line @typescript-eslint/naming-convention
+        readonly VITE_SUPABASE_URL: string
+        // eslint-disable-next-line @typescript-eslint/naming-convention
+        readonly VITE_SUPABASE_PUBLISHABLE_KEY: string
+    }
+
+    type ErrorCode = "auth" | "config" | "database" | "network" | "validation"
+
+    interface Outcome<T> {
+        data: T
+        error: { message: string } | null
+    }
+
+    interface Credentials {
+        email: string
+        password: string
+    }
+
+    interface SignUpInput extends Credentials {
+        name: string
+    }
+
+    interface AppError {
+        code: ErrorCode
+        message: string
+    }
+
+    type Result<T> = { ok: true; value: T } | { ok: false; error: AppError }
+
+    interface ProfileData {
+        configs: Record<string, unknown>
+        currentStatus: Record<string, unknown>
+    }
 }

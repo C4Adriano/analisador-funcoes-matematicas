@@ -93,6 +93,19 @@
         "verticalAsymptote": "Asíntota vertical: ",
         "withoutRoot": "sin Raíces reales"
     },
+    "auth": {
+        "confirmEmail": "Cuenta creada. Revisa tu correo para confirmar el registro.",
+        "email": "Correo electrónico",
+        "failed": "No se pudo completar la solicitud.",
+        "loggedAs": "Iniciaste sesión como",
+        "name": "Nombre",
+        "password": "Contraseña",
+        "signIn": "Iniciar sesión",
+        "signOut": "Cerrar sesión",
+        "signUp": "Crear cuenta",
+        "toSignIn": "¿Ya tienes cuenta? Inicia sesión",
+        "toSignUp": "¿No tienes cuenta? Crea una"
+    },
     "commands": {
         "author": "Autor: ",
         "back": "Volver",

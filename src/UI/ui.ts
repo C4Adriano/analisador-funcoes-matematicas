@@ -1,4 +1,4 @@
-import { isInInterval, isNumber } from "../Base/checks.js"
+import { isInInterval, isNumber, isText } from "../Base/checks.js"
 import { Config } from "../Base/config.js"
 import { INPUT_FAILED } from "../Base/consts.js"
 import { abs, add, round } from "../Base/numeric.js"
@@ -33,7 +33,7 @@ function buildTrigFunction({ a = State.current.a, b = State.current.b, c = State
 }
 
 function formatCoefficient<S extends Variable>(coef: NamedCoefficient<NoInfer<S>>, symbol: S, hasTerm = true): { hidden: boolean; text: string; negative: boolean } {
-    if (typeof coef === "string") return { hidden: false, text: symbol, negative: false }
+    if (isText(coef)) return { hidden: false, text: symbol, negative: false }
 
     const n = coef,
         absValue = abs(n)
@@ -121,7 +121,7 @@ export async function resolveFunction({ a = State.current.a, b = State.current.b
     const coefs: NamedCoefficients = { a, b, c }
 
     await notify(
-        `=== ${tr("ui.currentFunction")} ===\n${
+        `=== ${tr("ui.currentFunction")} ===<br>${
             kind === "poly"
                 ? coefs.a === 0 && coefs.b === 0
                     ? buildConstantFunction(coefs)

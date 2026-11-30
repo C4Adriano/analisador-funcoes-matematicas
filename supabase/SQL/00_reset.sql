@@ -1,0 +1,16 @@
+drop trigger if exists on_auth_user_created on auth.users;
+drop function if exists handle_new_user();
+drop function if exists save_profile(jsonb, jsonb);
+drop function if exists save_config(jsonb);
+drop function if exists save_func(jsonb);
+drop table if exists funcs cascade;
+drop table if exists profiles cascade;
+drop table if exists configs cascade;
+drop table if exists states cascade;
+drop type if exists toggle cascade;
+drop type if exists angle_unit cascade;
+drop type if exists decimal_separator cascade;
+drop type if exists app_language cascade;
+drop type if exists show_function cascade;
+drop type if exists trivial_factors cascade;
+drop type if exists text_case cascade;

@@ -1,12 +1,14 @@
 *.bak
 *.cache
 *.code-workspace
+*.env*
 *.log
 *.tmp
 *.tsbuildinfo
 *.txt
 .VSCodeCounter/
 .eslintcache
+.eslintcache-fast
 .vscode/
 TODO.md
 dist/

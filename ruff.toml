@@ -1,0 +1,48 @@
+target-version = "py314"
+line-length = 300
+indent-width = 4
+extend-exclude = [
+    ".VSCodeCounter",
+    "dist",
+    "node_modules",
+]
+
+[lint]
+select = ["ALL"]
+ignore = [
+    "ANN",
+    "C901",
+    "COM812",
+    "D",
+    "EM",
+    "FBT",
+    "FIX",
+    "INP001",
+    "PGH003",
+    "PLR0912",
+    "PLR0915",
+    "PLR2004",
+    "PTH123",
+    "T201",
+    "TC006",
+    "TD",
+]
+
+[lint.pylint]
+max-args = 5
+max-branches = 30
+max-statements = 50
+
+[lint.mccabe]
+max-complexity = 30
+
+[lint.isort]
+combine-as-imports = true
+force-sort-within-sections = true
+
+[format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "lf"
+docstring-code-format = true

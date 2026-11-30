@@ -82,7 +82,7 @@ function mulComplex(left: RealQuantity | ComplexQuantity, right: RealQuantity | 
     return toQuantity(l.re * r.re - l.im * r.im, l.re * r.im + l.im * r.re)
 }
 
-function divComplex(left: RealQuantity | ComplexQuantity, right: RealQuantity | ComplexQuantity): Outcome {
+function divComplex(left: RealQuantity | ComplexQuantity, right: RealQuantity | ComplexQuantity): MessageOutcome {
     const l: ComplexQuantity = toComplex(left),
         r: ComplexQuantity = toComplex(right),
         denominator: number = r.re ** 2 + r.im ** 2
@@ -109,11 +109,11 @@ const OPERATIONS: OperationTable = {
             angle: { real: (l: AngleQuantity, r: RealQuantity): AngleQuantity => toAngle(l.radians * r.value) },
         },
         "/": {
-            real: { real: (l: RealQuantity, r: RealQuantity): Outcome => (r.value === 0 ? "divZero" : real(l.value / r.value)), complex: divComplex },
+            real: { real: (l: RealQuantity, r: RealQuantity): MessageOutcome => (r.value === 0 ? "divZero" : real(l.value / r.value)), complex: divComplex },
             complex: { real: divComplex, complex: divComplex },
-            angle: { real: (l: AngleQuantity, r: RealQuantity): Outcome => (r.value === 0 ? "divZero" : toAngle(l.radians / r.value)), angle: (l: AngleQuantity, r: AngleQuantity): Outcome => (r.radians === 0 ? "divZero" : real(l.radians / r.radians)) },
+            angle: { real: (l: AngleQuantity, r: RealQuantity): MessageOutcome => (r.value === 0 ? "divZero" : toAngle(l.radians / r.value)), angle: (l: AngleQuantity, r: AngleQuantity): MessageOutcome => (r.radians === 0 ? "divZero" : real(l.radians / r.radians)) },
         },
-        "^": { real: { real: (l: RealQuantity, r: RealQuantity): Outcome => (l.value === 0 && r.value < 0 ? "divZero" : powReal(l, r)) }, complex: { real: powComplex } },
+        "^": { real: { real: (l: RealQuantity, r: RealQuantity): MessageOutcome => (l.value === 0 && r.value < 0 ? "divZero" : powReal(l, r)) }, complex: { real: powComplex } },
     },
     FUNCTIONS: FunctionTable = {
         sin: { angle: (a: AngleQuantity): RealQuantity => real(sin(a.radians)) },
@@ -130,7 +130,7 @@ const OPERATIONS: OperationTable = {
 export function operate(operator: Operator, left: Quantity, right: Quantity): QuantityResult {
     const handler: Handler | null = (OPERATIONS[operator][left.kind]?.[right.kind] as Handler | null) ?? null
     if (handler == null) return { kind: "invalid", reason: "incompatible", operator, left: left.kind, right: right.kind }
-    const outcome: Outcome = handler(left, right)
+    const outcome: MessageOutcome = handler(left, right)
     return outcome === "divZero" ? { kind: "invalid", reason: "divZero", operator, left: left.kind, right: right.kind } : { kind: "valid", value: outcome }
 }
 

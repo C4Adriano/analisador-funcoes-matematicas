@@ -31,7 +31,7 @@ export function decimalOptions(number: string | number = 0, { type = "string", s
 const textCaseFormatters: Partial<Record<TextCase, (s: string) => string>> = { capitalized: capitalize, lowercase, uppercase }
 
 export function formatMessage(message = "", explanation = ""): string {
-    if (Config.showExplanations === "on" && explanation.trim() !== "") message += `\n\n${explanation}`
+    if (Config.showExplanations === "on" && explanation.trim() !== "") message += `<br><br>${explanation}`
     if (Config.implicitMulti === "on") message = simplifyMultiplication(message)
     if (Config.showUnicode === "off") message = noUnicode(message)
     if (Config.showAccents === "off") message = noAccents(message)

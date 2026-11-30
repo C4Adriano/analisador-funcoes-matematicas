@@ -1,0 +1,85 @@
+:root {
+    --bg-color: #ffffff;
+    --text-color: #800080;
+    --title-color: #ff0000;
+    --link-hover-color: #0000ff;
+    --accent-color: #ff8c42;
+    --accent-strong: #c84b31;
+    --nav-bg: #f0f0f0;
+    --nav-link-color: #800080;
+    --nav-link-hover-bg: #800080;
+    --nav-link-hover-color: #ffffff;
+    --nav-page-color: #ff0000;
+    --global-border-color: #cccccc;
+    --global-radius-sm: 4px;
+    --global-space-xs: 4px;
+    --global-space-sm: 8px;
+    --global-space-md: 16px;
+    --global-space-lg: 24px;
+    --global-space-xl: 32px;
+    --global-speed: 0.3s;
+    --site-width: 1200px;
+    --global-z-nav: 999;
+    --font-h1: clamp(1.5em, 5vw, 3em);
+    --font-h2: clamp(1.25em, 3.5vw, 2em);
+    --font-h3: clamp(1em, 2.5vw, 1.5em);
+    --font-sm: clamp(0.625em, 1.2vw, 0.8125em);
+}
+
+#theme-toggle:checked ~ .theme-root {
+    --bg-color: #000000;
+    --text-color: #ff0000;
+    --title-color: #800080;
+    --link-hover-color: #add8e6;
+    --accent-color: #ffa94d;
+    --accent-strong: #ff6b6b;
+    --nav-bg: #333333;
+    --nav-link-color: #ff0000;
+    --nav-link-hover-bg: #ff0000;
+    --nav-link-hover-color: #000000;
+    --nav-page-color: #880080;
+    --global-border-color: #555555;
+}
+
+.theme-button::after {
+    content: " Escuro";
+}
+
+#theme-toggle:checked ~ .theme-root .theme-button::after {
+    content: " Claro";
+}
+
+#font-1:checked ~ .theme-root label[for="font-1"],
+#font-2:checked ~ .theme-root label[for="font-2"],
+#font-3:checked ~ .theme-root label[for="font-3"],
+#font-4:checked ~ .theme-root label[for="font-4"],
+#font-5:checked ~ .theme-root label[for="font-5"],
+#font-6:checked ~ .theme-root label[for="font-6"],
+#font-7:checked ~ .theme-root label[for="font-7"] {
+    background-color: var(--nav-link-hover-bg);
+    color: var(--nav-link-hover-color);
+}
+
+#font-1:checked ~ .theme-root {
+    font-size: 70%;
+}
+
+#font-2:checked ~ .theme-root {
+    font-size: 80%;
+}
+
+#font-3:checked ~ .theme-root {
+    font-size: 90%;
+}
+
+#font-5:checked ~ .theme-root {
+    font-size: 115%;
+}
+
+#font-6:checked ~ .theme-root {
+    font-size: 130%;
+}
+
+#font-7:checked ~ .theme-root {
+    font-size: 150%;
+}

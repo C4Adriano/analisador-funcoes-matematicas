@@ -1,0 +1,46 @@
+#io-input[hidden] {
+    display: none;
+}
+
+#io-log {
+    > div {
+        margin-top: 0.25rem;
+        padding: 0.4rem 0.6rem;
+        border-left: 4px solid;
+
+        &[data-severity="error"] {
+            background: #3d1414;
+            border-color: #f14c4c;
+            color: #ffb3b3;
+        }
+
+        &[data-severity="warning"] {
+            background: #3d3314;
+            border-color: #cca700;
+            color: #ffe58a;
+        }
+
+        &[data-severity="info"] {
+            background: #14283d;
+            border-color: #3794ff;
+            color: #a8d1ff;
+        }
+    }
+}
+
+#io-message {
+    white-space: pre-line;
+
+    code {
+        padding: 0.1rem 0.3rem;
+        border-radius: 0.25rem;
+        background: rgba(127, 127, 127, 0.2);
+    }
+
+    kbd {
+        padding: 0.05rem 0.35rem;
+        border: 1px solid currentColor;
+        border-radius: 0.25rem;
+        font-size: 0.85em;
+    }
+}

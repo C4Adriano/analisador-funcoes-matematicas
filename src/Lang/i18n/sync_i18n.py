@@ -1,20 +1,24 @@
+#
+# Copyright (c) 2025-present Adriano Lima
+# Licensed under LICENSE.md. All rights reserved.
+#
+
 import argparse
+from collections.abc import Callable, Iterator, Sequence
+from copy import deepcopy
+from dataclasses import dataclass, field
 import hashlib
 import io
 import json
+import os
+from pathlib import Path
 import re
 import sys
 import time
 import traceback
-from collections.abc import Callable, Iterator, Sequence
-from copy import deepcopy
-from dataclasses import dataclass, field
-from pathlib import Path
 from typing import NamedTuple, cast
 
-type JsonValue = (
-    str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
-)
+type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None
 type JsonObject = dict[str, JsonValue]
 type Replacement = str | Callable[[re.Match[str]], str]
 
@@ -27,6 +31,34 @@ MAX_LISTED = 10
 TAG_WIDTH = 12
 WIDTH = 60
 INDENT = " " * TAG_WIDTH
+TAGS = {
+    "ok": "OK",
+    "changed": "ALTERADO",
+    "pending": "PENDENTE",
+    "warning": "AVISO",
+    "blocked": "BLOQUEADO",
+    "migrated": "MIGRADO",
+    "pruned": "PODADO",
+    "tip": "DICA",
+    "interrupted": "INTERROMPIDO",
+}
+COLORS = {
+    "ok": "\033[32m",
+    "changed": "\033[36m",
+    "pending": "\033[33m",
+    "warning": "\033[33m",
+    "blocked": "\033[31m",
+    "migrated": "\033[35m",
+    "pruned": "\033[35m",
+    "tip": "\033[34m",
+    "interrupted": "\033[33m",
+    "error": "\033[31m",
+    "title": "\033[1;36m",
+    "section": "\033[1m",
+    "line": "\033[2m",
+    "item": "\033[36m",
+}
+RESET = "\033[0m"
 PROTECTED = re.compile(r"(\{[^{}]*\}|\[//TODO\])")
 PLACEHOLDER = re.compile(r"\{[^{}]*\}")
 SCHEMA_TYPES: dict[type, str] = {
@@ -54,9 +86,7 @@ class Msg:
     BASE_ADDED = "{name}.json: {count} chave(s) nova(s) copiada(s) do mestre, marcadas com {marker}."
     BASE_OK = "{name}.json já tem todas as chaves do mestre."
     BASE_PENDING = "{name}.json: {count} texto(s) ainda marcado(s) com {marker} (precisam de tradução):"
-    VARIANT_BASE_MISSING = (
-        "{variant}.json não foi gerado: a base {base}.json não está disponível."
-    )
+    VARIANT_BASE_MISSING = "{variant}.json não foi gerado: a base {base}.json não está disponível."
     MIGRATED = "{path}: {count} override(s) criado(s) a partir de {variant}.json."
     MIGRATED_NOTE = "Só entra em overrides o que as regras não reproduzem. Confira o arquivo antes de seguir."
     OVERRIDE_ORPHANS = "{path}: {count} chave(s) sem correspondente em {base}.json (foram renomeadas ou apagadas na base?):"
@@ -69,18 +99,12 @@ class Msg:
     BLOCKED_DROP = "Para descartá-la e regenerar: rode de novo com --force."
     VARIANT_CREATED = "{variant}.json criado ({total} chaves)."
     VARIANT_UNCHANGED = "{variant}.json já estava atualizado ({total} chaves)."
-    VARIANT_UPDATED = (
-        "{variant}.json atualizado: {changed} chave(s) mudaram ({total} no total)."
-    )
-    VARIANT_REFORMATTED = (
-        "{variant}.json reescrito: mesmo conteúdo, só a formatação mudou."
-    )
+    VARIANT_UPDATED = "{variant}.json atualizado: {changed} chave(s) mudaram ({total} no total)."
+    VARIANT_REFORMATTED = "{variant}.json reescrito: mesmo conteúdo, só a formatação mudou."
     ORPHANS_OK = "{name}.json não tem chaves órfãs."
     ORPHANS_FOUND = "{name}.json: {count} chave(s) sem correspondente em {master}.json:"
     PLACEHOLDERS_OK = "Todos os {{placeholders}} batem com {master}.json ({count} arquivo(s) conferidos)."
-    PLACEHOLDERS_BAD = (
-        "{name}: {count} chave(s) com {{placeholders}} diferentes de {master}.json:"
-    )
+    PLACEHOLDERS_BAD = "{name}: {count} chave(s) com {{placeholders}} diferentes de {master}.json:"
     PLACEHOLDERS_NOTE = "Placeholder faltando ou renomeado aparece literal para o usuário (ex.: {{language}})."
     ARTIFACT_UPDATED = "{name} atualizado: {path}"
     ARTIFACT_UNCHANGED = "{name} já estava atualizado: {path}"
@@ -92,9 +116,7 @@ class Msg:
     FINAL_CLEAN = "Concluído. Nenhuma pendência."
     FINAL_ISSUES = "Concluído com pendências: {issues}."
     FINAL_QUIET = "i18n: {text}"
-    INTERRUPTED = (
-        "Interrompido pelo usuário (Ctrl+C). Arquivos já gravados foram mantidos."
-    )
+    INTERRUPTED = "Interrompido pelo usuário (Ctrl+C). Arquivos já gravados foram mantidos."
 
 
 class ErrorInfo(NamedTuple):
@@ -112,20 +134,17 @@ ERRORS: dict[str, ErrorInfo] = {
     "E02": ErrorInfo(
         "JSON inválido em {path} (linha {line}, coluna {col}): {reason}",
         "{hint}",
-        "Abra o arquivo nessa linha e corrija (o VS Code sublinha o problema). "
-        "Se for o i18n.lock.json, pode apagá-lo: ele é recriado.",
+        "Abra o arquivo nessa linha e corrija (o VS Code sublinha o problema). Se for o i18n.lock.json, pode apagá-lo: ele é recriado.",
     ),
     "E03": ErrorInfo(
         "Não foi possível {action} {path}: {detail}",
-        "Arquivo aberto ou bloqueado por outro programa, sem permissão, caminho inexistente "
-        "ou texto fora de UTF-8.",
+        "Arquivo aberto ou bloqueado por outro programa, sem permissão, caminho inexistente ou texto fora de UTF-8.",
         "Feche o arquivo em outros programas, confira permissões e o caminho, e rode de novo.",
     ),
     "E04": ErrorInfo(
         "O --migrate não sobrescreve overrides que já existem: {paths}",
         "O --migrate deve rodar UMA vez; refazer apagaria overrides escritos à mão.",
-        "Se quer mesmo refazer, use --migrate --force (as diferenças serão recalculadas a partir "
-        "das variantes atuais).",
+        "Se quer mesmo refazer, use --migrate --force (as diferenças serão recalculadas a partir das variantes atuais).",
     ),
     "E05": ErrorInfo(
         "Não há o que migrar: arquivo(s) ausente(s) em {path}: {variants}",
@@ -134,8 +153,7 @@ ERRORS: dict[str, ErrorInfo] = {
     ),
     "E06": ErrorInfo(
         "{variant}.json existe, mas {override} não.",
-        "Sem o override, a variante seria gerada só pelas regras e sobrescreveria "
-        "as diferenças escritas à mão.",
+        "Sem o override, a variante seria gerada só pelas regras e sobrescreveria as diferenças escritas à mão.",
         "Rode uma vez: python {script} --migrate (cria os overrides a partir dos arquivos atuais).",
     ),
     "E07": ErrorInfo(
@@ -161,15 +179,11 @@ JSON_HINTS: dict[str, str] = {
     "Extra data": "Há conteúdo depois do fim do JSON (chave '}' a mais, ou dois objetos no arquivo).",
     "Unexpected UTF-8 BOM": "O arquivo foi salvo com BOM; salve-o como UTF-8 sem BOM.",
 }
-JSON_HINT_DEFAULT = (
-    "Erro de sintaxe perto dessa posição (vírgula, aspas ou chave faltando/sobrando)."
-)
+JSON_HINT_DEFAULT = "Erro de sintaxe perto dessa posição (vírgula, aspas ou chave faltando/sobrando)."
 
 
 class SyncError(Exception):
-    def __init__(
-        self, code: str, extra: list[str] | None = None, **params: object
-    ) -> None:
+    def __init__(self, code: str, extra: list[str] | None = None, **params: object) -> None:
         super().__init__(code)
         self.code = code
         self.extra = extra or []
@@ -177,27 +191,51 @@ class SyncError(Exception):
 
 
 class Console:
-    def __init__(self, verbosity: int, pause: float) -> None:
+    def __init__(self, verbosity: int, pause: float, *, color: bool = True) -> None:
         self.verbosity = verbosity
         self.pause = pause
         self.sections = 0
         self.warnings = 0
+        self.color = color and sys.stdout.isatty() and ("NO_COLOR" not in os.environ and os.environ.get("TERM", "").lower() != "dumb")
+
+    def paint(self, text: str, color: str) -> str:
+        return f"{COLORS[color]}{text}{RESET}" if self.color else text
+
+    def plain_line(self, template: str, **params: object) -> str:
+        return template.format(**params)
 
     def line(self, template: str, *, level: int = 1, **params: object) -> None:
         if self.verbosity >= level:
-            print(template.format(**params))
+            print(self.paint(self.plain_line(template, **params), "line"))
 
     def say(self, tag: str, template: str, *, level: int = 1, **params: object) -> None:
         if self.verbosity >= level:
             label = f"[{tag}]" if tag else ""
-            print(f"{label:<{TAG_WIDTH}}{template.format(**params)}")
+            prefix = f"{label:<{TAG_WIDTH}}"
+            print(f"{self.paint(prefix, self._tag_color(tag))}{template.format(**params)}")
+
+    def _tag_color(self, tag: str) -> str:
+        for kind, name in TAGS.items():
+            if name == tag:
+                return kind
+
+        return "error" if tag.startswith("ERRO") else "ok"
+
+    def status(self, kind: str, template: str, *, level: int = 1, **params: object) -> None:
+        self.say(TAGS[kind], template, level=level, **params)
+
+    def ok(self, template: str, *, level: int = 1, **params: object) -> None:
+        self.status("ok", template, level=level, **params)
+
+    def changed(self, template: str, *, level: int = 2, **params: object) -> None:
+        self.status("changed", template, level=level, **params)
 
     def note(self, template: str, *, level: int = 1, **params: object) -> None:
         self.say("", template, level=level, **params)
 
     def warn(self, template: str, **params: object) -> None:
         self.warnings += 1
-        self.say("AVISO", template, level=0, **params)
+        self.status("warning", template, level=0, **params)
 
     def items(self, items: Sequence[str], *, level: int = 1) -> None:
         if self.verbosity < level:
@@ -206,15 +244,16 @@ class Console:
         shown = items if self.verbosity >= 2 else items[:MAX_LISTED]
 
         for item in shown:
-            print(f"{INDENT}- {item}")
+            bullet = self.paint("-", "item")
+            print(f"{INDENT}{bullet} {item}")
 
         if len(shown) < len(items):
             self.note(Msg.MORE, level=level, count=len(items) - len(shown))
 
     def header(self, title: str) -> None:
         if self.verbosity >= 1:
-            print(title)
-            print("=" * WIDTH)
+            print(self.paint(title, "title"))
+            print(self.paint("=" * WIDTH, "title"))
 
     def section(self, title: str, **params: object) -> None:
         if self.verbosity < 1:
@@ -225,29 +264,33 @@ class Console:
 
         self.sections += 1
         print()
-        print(title.format(**params))
-        print("-" * WIDTH)
+        print(self.paint(title.format(**params), "section"))
+        print(self.paint("-" * WIDTH, "line"))
 
     def final(self, text: str) -> None:
         if self.verbosity < 1:
-            print(Msg.FINAL_QUIET.format(text=text))
+            color = "warning" if "pendência" in text.lower() else "ok"
+            print(self.paint(Msg.FINAL_QUIET.format(text=text), color))
             return
 
         print()
-        print("=" * WIDTH)
-        print(text)
-        print("=" * WIDTH)
+        border = "=" * WIDTH
+        color = "warning" if "pendência" in text.lower() else "ok"
+        print(self.paint(border, color))
+        print(self.paint(text, color))
+        print(self.paint(border, color))
 
     def error(self, error: SyncError, script: str) -> None:
         what, cause, fix = ERRORS[error.code]
         params: dict[str, object] = {"script": script, **error.params}
-        print(f"{f'[ERRO {error.code}]':<{TAG_WIDTH}}{what.format(**params)}")
+        label = f"[ERRO {error.code}]"
+        print(f"{self.paint(f'{label:<{TAG_WIDTH}}', 'error')}{what.format(**params)}")
 
         for extra in error.extra:
-            print(INDENT + extra)
+            print(self.paint(INDENT + extra, "line"))
 
-        print(f"{INDENT}Causa: {cause.format(**params)}")
-        print(f"{INDENT}Como resolver: {fix.format(**params)}")
+        print(f"{INDENT}{self.paint('Causa:', 'warning')} {cause.format(**params)}")
+        print(f"{INDENT}{self.paint('Como resolver:', 'tip')} {fix.format(**params)}")
 
 
 @dataclass(frozen=True)
@@ -380,11 +423,7 @@ class Translator:
     def __init__(self, rules: Rules) -> None:
         self.words = {word.lower(): new for word, new in rules.words.items()}
         names = sorted(self.words, key=len, reverse=True)
-        self.word_pattern = (
-            re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b", re.IGNORECASE)
-            if names
-            else None
-        )
+        self.word_pattern = re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b", re.IGNORECASE) if names else None
         self.regex = [(re.compile(pattern), repl) for pattern, repl in rules.regex]
         self.quote_table = (
             str.maketrans(
@@ -420,9 +459,7 @@ class Translator:
             for pattern, repl in self.regex:
                 part = pattern.sub(repl, part)
 
-            parts[index] = (
-                part.translate(self.quote_table) if self.quote_table else part
-            )
+            parts[index] = part.translate(self.quote_table) if self.quote_table else part
 
         return "".join(parts)
 
@@ -472,9 +509,7 @@ def load(path: Path) -> JsonObject:
     except json.JSONDecodeError as exc:
         raise json_error(path, exc) from exc
     except (OSError, UnicodeDecodeError) as exc:
-        raise SyncError(
-            "E03", action="ler", path=display_path(path), detail=str(exc)
-        ) from exc
+        raise SyncError("E03", action="ler", path=display_path(path), detail=str(exc)) from exc
 
     if not isinstance(data, dict):
         raise SyncError("E07", path=display_path(path), kind=type(data).__name__)
@@ -494,9 +529,7 @@ def write_text(path: Path, text: str) -> bool:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8", newline="\n")
     except (OSError, UnicodeDecodeError) as exc:
-        raise SyncError(
-            "E03", action="gravar", path=display_path(path), detail=str(exc)
-        ) from exc
+        raise SyncError("E03", action="gravar", path=display_path(path), detail=str(exc)) from exc
 
     return True
 
@@ -533,11 +566,7 @@ def merge(base: JsonObject, override: JsonObject) -> JsonObject:
 
     for key, value in base.items():
         other = override.get(key, value)
-        result[key] = (
-            merge(value, other)
-            if isinstance(value, dict) and isinstance(other, dict)
-            else other
-        )
+        result[key] = merge(value, other) if isinstance(value, dict) and isinstance(other, dict) else other
 
     return result
 
@@ -557,9 +586,7 @@ def diff(actual: JsonObject, expected: JsonObject) -> JsonObject:
     return result
 
 
-def remove_redundant(
-    override: JsonObject, derived: JsonObject, prefix: str = ""
-) -> list[str]:
+def remove_redundant(override: JsonObject, derived: JsonObject, prefix: str = "") -> list[str]:
     removed: list[str] = []
 
     for key in list(override):
@@ -612,19 +639,11 @@ def find_orphans(target: JsonObject, source: JsonObject, prefix: str = "") -> li
 
 
 def todo_paths(data: JsonObject) -> list[str]:
-    return [
-        path
-        for path, value in leaves(data)
-        if isinstance(value, str) and value.startswith(TODO_MARKER)
-    ]
+    return [path for path, value in leaves(data) if isinstance(value, str) and value.startswith(TODO_MARKER)]
 
 
 def placeholder_problems(data: JsonObject, master: JsonObject) -> list[str]:
-    expected = {
-        path: sorted(PLACEHOLDER.findall(value))
-        for path, value in leaves(master)
-        if isinstance(value, str)
-    }
+    expected = {path: sorted(PLACEHOLDER.findall(value)) for path, value in leaves(master) if isinstance(value, str)}
     problems: list[str] = []
 
     for path, value in leaves(data):
@@ -632,9 +651,7 @@ def placeholder_problems(data: JsonObject, master: JsonObject) -> list[str]:
             found = sorted(PLACEHOLDER.findall(value))
 
             if found != expected[path]:
-                problems.append(
-                    f"{path}: esperado {expected[path]}, encontrado {found}"
-                )
+                problems.append(f"{path}: esperado {expected[path]}, encontrado {found}")
 
     return problems
 
@@ -664,42 +681,25 @@ class VariantReport:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Sincroniza os arquivos de i18n (bases escritas à mão + variantes geradas)."
-    )
+    parser = argparse.ArgumentParser(description="Sincroniza os arquivos de i18n.")
     parser.add_argument(
         "directory",
         nargs="?",
         type=Path,
         help="pasta dos JSONs (padrão: a pasta deste script)",
     )
-    parser.add_argument(
-        "--migrate",
-        action="store_true",
-        help="cria overrides/ a partir das variantes atuais (use UMA vez)",
+    options = (
+        ("--migrate", "cria overrides/ a partir das variantes atuais (use UMA vez)"),
+        ("--prune", "apaga dos overrides o que as regras já geram"),
+        ("--force", "sobrescreve variantes editadas à mão e overrides existentes"),
+        ("--nosleep", "sem pausas entre os tópicos"),
+        ("--debug", "mostra o traceback completo quando algo falha"),
+        ("--no-color", "desativa as cores ANSI"),
     )
-    parser.add_argument(
-        "--prune",
-        action="store_true",
-        help="apaga dos overrides o que as regras já geram",
-    )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="sobrescreve variantes editadas à mão e overrides existentes",
-    )
-    parser.add_argument(
-        "--nosleep", action="store_true", help="sem pausas entre os tópicos"
-    )
-    parser.add_argument(
-        "--debug",
-        action="store_true",
-        help="mostra o traceback completo quando algo falha",
-    )
+    for option, help_text in options:
+        parser.add_argument(option, action="store_true", help=help_text)
     verbosity = parser.add_mutually_exclusive_group()
-    verbosity.add_argument(
-        "-q", "--quiet", action="store_true", help="só avisos, erros e a linha final"
-    )
+    verbosity.add_argument("-q", "--quiet", action="store_true", help="só avisos, erros e a linha final")
     verbosity.add_argument(
         "-v",
         "--verbose",
@@ -721,9 +721,7 @@ def run(args: argparse.Namespace, out: Console) -> int:
     out.section(Msg.SEC_BASES, master=MASTER)
 
     if not (directory / f"{MASTER}.json").exists():
-        raise SyncError(
-            "E01", path=display_path(directory / f"{MASTER}.json"), dir=directory
-        )
+        raise SyncError("E01", path=display_path(directory / f"{MASTER}.json"), dir=directory)
 
     bases: dict[str, JsonObject] = {}
 
@@ -746,20 +744,19 @@ def run(args: argparse.Namespace, out: Console) -> int:
         if name != MASTER:
             if added := fill_missing(data, master):
                 write_text(directory / f"{name}.json", dump_json(data))
-                out.say(
-                    "ALTERADO",
+                out.changed(
                     Msg.BASE_ADDED,
                     name=name,
                     count=len(added),
                     marker=TODO_MARKER,
                 )
             else:
-                out.say("OK", Msg.BASE_OK, name=name)
+                out.ok(Msg.BASE_OK, name=name)
 
         if todos := todo_paths(data):
             pending += len(todos)
-            out.say(
-                "PENDENTE",
+            out.status(
+                "pending",
                 Msg.BASE_PENDING,
                 level=0,
                 name=name,
@@ -772,20 +769,12 @@ def run(args: argparse.Namespace, out: Console) -> int:
     lock: JsonObject = load(lock_path) if lock_path.exists() else {}
 
     if args.migrate:
-        existing = [
-            str(display_path(overrides_dir / f"{variant}.json"))
-            for variant in VARIANTS
-            if (overrides_dir / f"{variant}.json").exists()
-        ]
+        existing = [str(display_path(overrides_dir / f"{variant}.json")) for variant in VARIANTS if (overrides_dir / f"{variant}.json").exists()]
 
         if existing and not args.force:
             raise SyncError("E04", paths=", ".join(existing))
 
-        missing = [
-            f"{variant}.json"
-            for variant in VARIANTS
-            if not (directory / f"{variant}.json").exists()
-        ]
+        missing = [f"{variant}.json" for variant in VARIANTS if not (directory / f"{variant}.json").exists()]
 
         if missing:
             raise SyncError(
@@ -813,8 +802,8 @@ def run(args: argparse.Namespace, out: Console) -> int:
         if args.migrate:
             override = diff(on_disk or {}, derived)
             write_text(override_path, dump_json(override))
-            out.say(
-                "MIGRADO",
+            out.status(
+                "migrated",
                 Msg.MIGRATED,
                 path=label,
                 count=len(dict(leaves(override))),
@@ -829,31 +818,23 @@ def run(args: argparse.Namespace, out: Console) -> int:
             override = {}
 
         if orphans := find_orphans(override, base):
-            out.warn(
-                Msg.OVERRIDE_ORPHANS, path=label, count=len(orphans), base=base_name
-            )
+            out.warn(Msg.OVERRIDE_ORPHANS, path=label, count=len(orphans), base=base_name)
             out.items(orphans, level=0)
 
-        redundant = remove_redundant(
-            override if args.prune else deepcopy(override), derived
-        )
+        redundant = remove_redundant(override if args.prune else deepcopy(override), derived)
 
         if redundant and args.prune:
             write_text(override_path, dump_json(override))
-            out.say("PODADO", Msg.PRUNED, path=label, count=len(redundant))
+            out.status("pruned", Msg.PRUNED, path=label, count=len(redundant))
             out.items(redundant, level=2)
         elif redundant:
-            out.say("DICA", Msg.REDUNDANT, path=label, count=len(redundant))
+            out.status("tip", Msg.REDUNDANT, path=label, count=len(redundant))
             out.items(redundant, level=2)
 
         final = merge(derived, override)
         outputs[variant] = final
         overridden = {path for path, _ in leaves(override)} - set(orphans)
-        rule_paths = [
-            path
-            for (path, new), (_, old) in zip(leaves(derived), leaves(base), strict=True)
-            if new != old and path not in overridden
-        ]
+        rule_paths = [path for (path, new), (_, old) in zip(leaves(derived), leaves(base), strict=True) if new != old and path not in overridden]
         report = VariantReport(
             variant,
             base_name,
@@ -864,20 +845,13 @@ def run(args: argparse.Namespace, out: Console) -> int:
         reports.append(report)
 
         if rule_paths:
-            out.say(
-                "OK", Msg.RULES_LIST, level=2, variant=variant, count=len(rule_paths)
-            )
+            out.ok(Msg.RULES_LIST, level=2, variant=variant, count=len(rule_paths))
             out.items(rule_paths, level=2)
 
-        if (
-            on_disk is not None
-            and variant in lock
-            and not (args.migrate or args.force)
-            and digest(on_disk) != lock[variant]
-        ):
+        if on_disk is not None and variant in lock and not (args.migrate or args.force) and digest(on_disk) != lock[variant]:
             report.blocked = True
             edited = differing_paths(on_disk, final)
-            out.say("BLOQUEADO", Msg.BLOCKED, level=0, variant=variant)
+            out.status("blocked", Msg.BLOCKED, level=0, variant=variant)
             out.note(Msg.BLOCKED_DIFF, level=0, count=len(edited))
             out.items(edited, level=0)
             out.note(Msg.BLOCKED_KEEP, level=0, path=label)
@@ -888,14 +862,11 @@ def run(args: argparse.Namespace, out: Console) -> int:
         lock[variant] = digest(final)
 
         if on_disk is None:
-            out.say(
-                "ALTERADO", Msg.VARIANT_CREATED, variant=variant, total=report.total
-            )
+            out.changed(Msg.VARIANT_CREATED, variant=variant, total=report.total)
         elif not wrote:
-            out.say("OK", Msg.VARIANT_UNCHANGED, variant=variant, total=report.total)
+            out.ok(Msg.VARIANT_UNCHANGED, variant=variant, total=report.total)
         elif changed := differing_paths(on_disk, final):
-            out.say(
-                "ALTERADO",
+            out.changed(
                 Msg.VARIANT_UPDATED,
                 variant=variant,
                 changed=len(changed),
@@ -903,7 +874,7 @@ def run(args: argparse.Namespace, out: Console) -> int:
             )
             out.items(changed, level=2)
         else:
-            out.say("ALTERADO", Msg.VARIANT_REFORMATTED, variant=variant)
+            out.changed(Msg.VARIANT_REFORMATTED, variant=variant)
 
     write_text(lock_path, dump_json(dict(sorted(lock.items()))))
 
@@ -917,7 +888,7 @@ def run(args: argparse.Namespace, out: Console) -> int:
             out.warn(Msg.ORPHANS_FOUND, name=name, count=len(orphans), master=MASTER)
             out.items(orphans, level=0)
         else:
-            out.say("OK", Msg.ORPHANS_OK, name=name)
+            out.ok(Msg.ORPHANS_OK, name=name)
 
     out.section(Msg.SEC_PLACEHOLDERS)
     every_locale = bases | outputs
@@ -926,13 +897,11 @@ def run(args: argparse.Namespace, out: Console) -> int:
     for name, data in every_locale.items():
         if problems := placeholder_problems(data, master):
             placeholders_ok = False
-            out.warn(
-                Msg.PLACEHOLDERS_BAD, name=name, count=len(problems), master=MASTER
-            )
+            out.warn(Msg.PLACEHOLDERS_BAD, name=name, count=len(problems), master=MASTER)
             out.items(problems, level=0)
 
     if placeholders_ok:
-        out.say("OK", Msg.PLACEHOLDERS_OK, master=MASTER, count=len(every_locale))
+        out.ok(Msg.PLACEHOLDERS_OK, master=MASTER, count=len(every_locale))
     else:
         out.note(Msg.PLACEHOLDERS_NOTE, level=0)
 
@@ -954,8 +923,8 @@ def run(args: argparse.Namespace, out: Console) -> int:
 
     for name, path, text in artifacts:
         wrote = write_text(path, text)
-        out.say(
-            "OK",
+        out.status(
+            "ok",
             Msg.ARTIFACT_UPDATED if wrote else Msg.ARTIFACT_UNCHANGED,
             name=name,
             path=display_path(path),
@@ -988,9 +957,7 @@ def run(args: argparse.Namespace, out: Console) -> int:
         )
         if count
     ]
-    out.final(
-        Msg.FINAL_ISSUES.format(issues=", ".join(issues)) if issues else Msg.FINAL_CLEAN
-    )
+    out.final(Msg.FINAL_ISSUES.format(issues=", ".join(issues)) if issues else Msg.FINAL_CLEAN)
 
     return 1 if blocked else 0
 
@@ -1003,6 +970,7 @@ def main() -> int:
     out = Console(
         0 if args.quiet else 2 if args.verbose else 1,
         0 if args.nosleep or not sys.stdout.isatty() else PAUSE_SECONDS,  # type: ignore
+        color=not args.no_color,
     )
     script = Path(sys.argv[0]).name
 
@@ -1018,7 +986,7 @@ def main() -> int:
         return 1
     except KeyboardInterrupt:
         print()
-        out.say("INTERROMPIDO", Msg.INTERRUPTED, level=0)
+        out.status("interrupted", Msg.INTERRUPTED, level=0)
         return 130
     except Exception as exc:
         if args.debug:

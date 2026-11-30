@@ -1,0 +1,68 @@
+header {
+    padding: var(--global-space-lg) var(--global-space-md);
+    text-align: center;
+}
+
+#accessibility-controls {
+    position: absolute;
+    z-index: var(--global-z-nav);
+    top: var(--global-space-md);
+    right: var(--global-space-md);
+}
+
+.font-controls {
+    display: flex;
+    gap: var(--global-space-xs);
+}
+
+nav {
+    position: sticky;
+    z-index: var(--global-z-nav);
+    top: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--global-space-sm);
+    padding: var(--global-space-sm);
+    background-color: var(--nav-bg);
+}
+
+nav a {
+    padding: var(--global-space-xs) var(--global-space-sm);
+    border-radius: var(--global-radius-sm);
+    color: var(--nav-link-color);
+    text-decoration: none;
+    transition:
+        background-color var(--global-speed),
+        color var(--global-speed);
+}
+
+nav a:hover {
+    background-color: var(--nav-link-hover-bg);
+    color: var(--nav-link-hover-color);
+}
+
+nav span {
+    padding: var(--global-space-xs) var(--global-space-sm);
+    border-radius: var(--global-radius-sm);
+    color: var(--nav-page-color);
+    text-decoration: none;
+    transition:
+        background-color var(--global-speed),
+        color var(--global-speed);
+}
+
+@media (max-width: 700px) {
+    #accessibility-controls {
+        position: static;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--global-space-sm);
+        margin-bottom: var(--global-space-md);
+    }
+
+    nav {
+        gap: var(--global-space-xs);
+    }
+}
