@@ -1,5 +1,5 @@
 import { type JSX, useEffect } from "react"
-import "../../CSS/Analyzer.css"
+import "../../CSS/Analyzer.scss"
 
 let isLoaded = false,
     isRemounting = false

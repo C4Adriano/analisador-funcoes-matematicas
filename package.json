@@ -1,6 +1,6 @@
 {
   "name": "analisador",
-  "version": "8.0.0",
+  "version": "8.0.1",
   "description": "Mathematical Function Analyzer / Analisador de Funções Matemáticas",
   "repository": {
     "type": "git",
@@ -31,7 +31,7 @@
     "build": "npm run build:types && npm run build:styles && npm run build:web",
     "build:styles": "sass src:dist --no-source-map",
     "build:types": "tsc -p tsconfig.build.json",
-    "build:web": "vite build",
+    "build:web": "tsc --noEmit && vite build",
     "dev": "vite",
     "fix": "npm run format && npm run lint:fix && npm run build",
     "format": "prettier --write .",

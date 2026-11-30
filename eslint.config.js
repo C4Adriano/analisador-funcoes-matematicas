@@ -90,6 +90,7 @@ const disabledRules = Object.fromEntries(
         "unicorn/no-null",
         "unicorn/no-top-level-assignment-in-function",
         "unicorn/prefer-switch",
+        "unicorn/consistent-arrow-return-style",
     ].map(ruleName => [ruleName, "off"]),
 )
 

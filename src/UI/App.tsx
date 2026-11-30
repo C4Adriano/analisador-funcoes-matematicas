@@ -12,6 +12,8 @@ import type { JSX } from "react/jsx-runtime"
 export function App(): JSX.Element {
     useSync()
 
+    console.log(import.meta.env.BASE_URL)
+
     return (
         <BrowserRouter basename={import.meta.env.BASE_URL}>
             <Routes>

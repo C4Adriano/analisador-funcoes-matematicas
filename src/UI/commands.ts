@@ -2,7 +2,7 @@ import { Config, type ConfigKey, type ConfigType, isConfigKey } from "../Base/co
 import { tr } from "../Lang/i18n.js"
 import { configItem, lowercase, noAccents } from "../Lang/writing.js"
 import { State } from "../Math/state.js"
-import { VERSION } from "../version.js"
+import { banner } from "./banner.js"
 import { confirmLanguageChange, isActionConfirmed, notify } from "./display.js"
 import { rangeOptions } from "./ui.js"
 
@@ -115,14 +115,7 @@ function listCmds(): Record<string, { short: string; long: string; variations: s
             long: tr("commands.longAbout"),
             variations: ["sobre", "about", "info", "informacoes", "informacao", "projeto"],
             action: async (): Promise<void> => {
-                await notify(
-                    `==================================================<br>` +
-                        `${tr("commands.title")} — ${VERSION}<br>` +
-                        `${tr("commands.author")}Adriano Lima<br>` +
-                        `${tr("commands.repository")}github.com/C4Adriano/analisador-funcoes-matematicas<br>` +
-                        `${tr("commands.copyright")} © Adriano Lima 2025 — 2026<br>` +
-                        `==================================================`,
-                )
+                await notify(banner("about", "<br>"))
             },
         },
         config: {
@@ -191,7 +184,7 @@ function listCmds(): Record<string, { short: string; long: string; variations: s
             long: tr("commands.longVersion"),
             variations: ["versao", "version", "vers", "v"],
             action: async (): Promise<void> => {
-                await notify(`==================================================<br>${tr("commands.title")} — ${VERSION}<br>${tr("commands.copyright")} © Adriano Lima 2025 — 2026<br>==================================================`)
+                await notify(banner("version", "<br>"))
             },
         },
         unicode: { short: tr("commands.shortUnicode"), long: tr("commands.longUnicode"), variations: ["unicode", "uni"], action: async argument => change("showUnicode", toggle(argument, "showUnicode")) },

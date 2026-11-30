@@ -8,14 +8,14 @@ import { resolveUnknown } from "../Math/algebra.js"
 import { settleCoef } from "../Math/math.js"
 import { State } from "../Math/state.js"
 import { algebraIO } from "../UI/algebraIO.js"
+import { banner } from "../UI/banner.js"
 import { isValidCommand } from "../UI/commands.js"
 import { confirmLanguageChange, isActionConfirmed, notify } from "../UI/display.js"
 import { redirect } from "../UI/io.js"
 import { inputCommands, rangeOptions } from "../UI/ui.js"
-import { VERSION } from "../version.js"
 import { resolveAffine, resolveConstant, resolveCosine, resolveExponential, resolveLogarithmic, resolveQuadratic, resolveSine, resolveTangent } from "./analyze.js"
 
-await notify(`==================================================\n${tr("commands.title")} — ${VERSION}\n${tr("commands.copyright")} © Adriano Lima 2025 — 2026\n==================================================`, { type: "console" })
+await notify(banner("version", "\n"), { type: "console" })
 
 await Config.load()
 
