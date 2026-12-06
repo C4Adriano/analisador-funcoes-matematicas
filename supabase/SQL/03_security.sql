@@ -1,32 +1,74 @@
-alter table profiles enable row level security;
-alter table configs enable row level security;
-alter table funcs enable row level security;
+ALTER TABLE profiles enable ROW level security;
 
-drop policy if exists "profiles_select_own" on profiles;
-create policy "profiles_select_own" on profiles
-  for select to authenticated
-  using (id = (select auth.uid()));
+ALTER TABLE configs enable ROW level security;
 
-drop policy if exists "profiles_update_own" on profiles;
-create policy "profiles_update_own" on profiles
-  for update to authenticated
-  using (id = (select auth.uid()))
-  with check (id = (select auth.uid()));
+ALTER TABLE funcs enable ROW level security;
 
-drop policy if exists "configs_select_own" on configs;
-create policy "configs_select_own" on configs
-  for select to authenticated
-  using (exists (select 1 from profiles where profiles.config_id = configs.id and profiles.id = (select auth.uid())));
+DROP POLICY if EXISTS profiles_select_own ON profiles;
 
-drop policy if exists "funcs_select_all" on funcs;
-create policy "funcs_select_all" on funcs
-  for select to anon, authenticated
-  using (true);
+CREATE POLICY profiles_select_own ON profiles FOR
+SELECT
+    TO authenticated USING (
+        id = (
+            SELECT
+                auth.uid ()
+        )
+    );
 
-drop policy if exists "funcs_insert_authenticated" on funcs;
-create policy "funcs_insert_authenticated" on funcs
-  for insert to authenticated
-  with check (true);
+DROP POLICY if EXISTS profiles_update_own ON profiles;
 
-revoke update on profiles from authenticated;
-grant update (name) on profiles to authenticated;
+CREATE POLICY profiles_update_own ON profiles
+FOR UPDATE
+    TO authenticated USING (
+        id = (
+            SELECT
+                auth.uid ()
+        )
+    )
+WITH
+    CHECK (
+        id = (
+            SELECT
+                auth.uid ()
+        )
+    );
+
+DROP POLICY if EXISTS configs_select_own ON configs;
+
+CREATE POLICY configs_select_own ON configs FOR
+SELECT
+    TO authenticated USING (
+        EXISTS (
+            SELECT
+                1
+            FROM
+                profiles
+            WHERE
+                profiles.config_id = configs.id
+                AND profiles.id = (
+                    SELECT
+                        auth.uid ()
+                )
+        )
+    );
+
+DROP POLICY if EXISTS funcs_select_all ON funcs;
+
+CREATE POLICY funcs_select_all ON funcs FOR
+SELECT
+    TO anon,
+    authenticated USING (TRUE);
+
+DROP POLICY if EXISTS funcs_insert_authenticated ON funcs;
+
+CREATE POLICY funcs_insert_authenticated ON funcs FOR insert TO authenticated
+WITH
+    CHECK (TRUE);
+
+REVOKE
+UPDATE ON profiles
+FROM
+    authenticated;
+
+GRANT
+UPDATE (name) ON profiles TO authenticated;

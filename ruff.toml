@@ -2,31 +2,29 @@ target-version = "py314"
 line-length = 300
 indent-width = 4
 extend-exclude = [
-    ".VSCodeCounter",
-    "dist",
-    "node_modules",
+    "**/.VSCodeCounter/**",
+    "**/.eslintcache*",
+    "**/.ruff_cache/**",
+    "**/.vscode/**",
+    "**/__pycache__/**",
+    "**/*.py[cod]",
+    "**/*.tsbuildinfo",
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/pessoal/**",
+    "**/supabase/.temp/**",
 ]
 
 [lint]
 select = ["ALL"]
 ignore = [
-    "ANN",
-    "C901",
-    "COM812",
-    "D",
-    "EM",
-    "FBT",
-    "FIX",
-    "INP001",
-    "PGH003",
-    "PLR0912",
-    "PLR0915",
-    "PLR2004",
-    "PTH123",
-    "T201",
-    "TC006",
-    "TD",
+    "COM812", # conflicts with the formatter
+    "D203", # conflicts with D211
+    "D213", # conflicts with D212
 ]
+
+[lint.per-file-ignores]
+"src/Lang/i18n/sync_i18n.py" = ["INP001"] # The standalone synchronizer does not need __init__.py.
 
 [lint.pylint]
 max-args = 5

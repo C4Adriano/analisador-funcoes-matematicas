@@ -1,11 +1,53 @@
 {
-  "name": "analisador",
-  "version": "8.0.1",
-  "description": "Mathematical Function Analyzer / Analisador de Funções Matemáticas",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/C4Adriano/analisador-funcoes-matematicas.git"
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true,
+    "unrs-resolver@1.12.2": true
   },
+  "author": "Adriano Lima",
+  "bugs": {
+    "url": "https://github.com/C4Adriano/analisador-funcoes-matematicas/issues"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.119.2",
+    "dompurify": "^3.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.2"
+  },
+  "description": "Mathematical Function Analyzer / Analisador de Funções Matemáticas",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@eslint/json": "^2.1.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "@vitejs/plugin-react": "^6.3.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.12.0",
+    "eslint-plugin-no-unsanitized": "^4.1.5",
+    "eslint-plugin-promise": "^7.3.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-sonarjs": "^4.2.2",
+    "html-validate": "^11.16.2",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.0",
+    "prettier": "^3.9.9",
+    "prettier-plugin-sql": "^0.20.0",
+    "sass": "^1.105.1",
+    "stylelint": "^18.2.0",
+    "stylelint-config-standard-scss": "^18.0.0",
+    "supabase": "^3.4.0",
+    "tsx": "^4.23.15",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.71.1",
+    "vite": "^8.3.8"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "homepage": "https://github.com/C4Adriano/analisador-funcoes-matematicas#readme",
   "keywords": [
     "analisador",
     "analyzer",
@@ -19,14 +61,37 @@
     "trigonometry",
     "typescript"
   ],
-  "author": "Adriano Lima",
   "license": "UNLICENSED",
-  "private": true,
-  "type": "module",
-  "bugs": {
-    "url": "https://github.com/C4Adriano/analisador-funcoes-matematicas/issues"
+  "lint-staged": {
+    "**/*.js": [
+      "prettier --write"
+    ],
+    "**/*.py": [
+      "python -m ruff check --fix",
+      "python -m ruff format"
+    ],
+    "**/*.sql": [
+      "prettier --write"
+    ],
+    "**/*.{css,scss}": [
+      "stylelint --fix",
+      "prettier --write"
+    ],
+    "**/*.{json,jsonc,json5,html,md,yaml,yml}": [
+      "prettier --write"
+    ],
+    "**/*.{ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ]
   },
-  "homepage": "https://github.com/C4Adriano/analisador-funcoes-matematicas#readme",
+  "name": "analisador",
+  "packageManager": "npm@12.2.0",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/C4Adriano/analisador-funcoes-matematicas.git"
+  },
   "scripts": {
     "build": "npm run build:types && npm run build:styles && npm run build:web",
     "build:styles": "sass src:dist --no-source-map",
@@ -34,75 +99,24 @@
     "build:web": "tsc --noEmit && vite build",
     "dev": "vite",
     "fix": "npm run format && npm run lint:fix && npm run build",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "i18n": "npm run i18n:sync && npm run lint && npm run format",
-    "i18n:sync": "python ./src/Lang/i18n/sync_i18n.py",
-    "lint": "eslint . --config eslint.fast.config.js --cache --cache-location .eslintcache-fast",
-    "lint:all": "npm run lint && npm run lint:html",
-    "lint:deep": "eslint . --cache --cache-location .eslintcache",
-    "lint:fix": "eslint . --fix --cache --cache-location .eslintcache",
+    "format": "prettier --write . --cache && python -m ruff format .",
+    "format:check": "prettier --check . --cache && python -m ruff format --check .",
+    "format:sql": "prettier --write \"supabase/SQL/*.sql\"",
+    "i18n": "python ./src/Lang/i18n/sync_i18n.py",
+    "lint": "eslint src package.json .htmlvalidate.json .prettierrc.json .stylelintrc.json tsconfig.json tsconfig.build.json --cache --cache-location .eslintcache",
+    "lint:all": "npm run lint && npm run lint:html && npm run lint:styles && npm run lint:python && npm run lint:sql && npm run format:check",
+    "lint:deep": "npm run lint:all && npm run typecheck",
+    "lint:fix": "eslint src package.json .htmlvalidate.json .prettierrc.json .stylelintrc.json tsconfig.json tsconfig.build.json --fix --cache --cache-location .eslintcache && python -m ruff check --fix && stylelint --fix \"src/**/*.scss\"",
     "lint:html": "html-validate \"index.html\"",
+    "lint:python": "python -m ruff check",
+    "lint:sql": "python -m sqlfluff lint supabase/SQL",
+    "lint:styles": "stylelint \"src/**/*.scss\"",
     "prepare": "husky",
     "preview": "vite preview",
     "typecheck": "tsc",
     "watch": "tsc -p tsconfig.build.json --watch",
     "watch:styles": "sass src:dist --no-source-map --watch"
   },
-  "lint-staged": {
-    "**/*.{js,ts}": [
-      "eslint --fix",
-      "prettier --write"
-    ],
-    "**/*.{json,jsonc,json5,html,css,scss,md,yaml,yml}": [
-      "prettier --write"
-    ]
-  },
-  "devDependencies": {
-    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
-    "@eslint/js": "^10.0.1",
-    "@eslint/json": "^2.1.0",
-    "@types/node": "^26.6.5",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@typescript/native": "npm:typescript@^7.0.2",
-    "@vitejs/plugin-react": "^6.3.0",
-    "esbuild": "^0.28.2",
-    "eslint": "^10.12.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-no-unsanitized": "^4.1.5",
-    "eslint-plugin-package-json": "^1.10.1",
-    "eslint-plugin-promise": "^7.3.0",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-regexp": "^3.3.1",
-    "eslint-plugin-security": "^4.2.0",
-    "eslint-plugin-sonarjs": "^4.2.2",
-    "eslint-plugin-unicorn": "^77.0.0",
-    "html-validate": "^11.16.2",
-    "husky": "^9.1.7",
-    "lint-staged": "^17.6.0",
-    "prettier": "^3.9.9",
-    "sass": "^1.105.1",
-    "supabase": "^3.4.0",
-    "tsx": "^4.23.15",
-    "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.71.1",
-    "vite": "^8.3.8"
-  },
-  "engines": {
-    "node": ">=24.0.0"
-  },
-  "packageManager": "npm@12.2.0",
-  "allowScripts": {
-    "@parcel/watcher@2.6.0": true,
-    "unrs-resolver@1.12.2": true
-  },
-  "dependencies": {
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.119.2",
-    "dompurify": "^3.5.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router": "^8.5.2"
-  }
+  "type": "module",
+  "version": "8.0.2"
 }

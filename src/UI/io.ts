@@ -27,7 +27,6 @@ function getElements(): IoElements | null {
 }
 
 function setHtml(element: HTMLElement, html: string): void {
-    // eslint-disable-next-line unicorn/no-unsafe-dom-html
     element.innerHTML = DOMPurify.sanitize(html.replaceAll(/\r?\n/gv, "<br>"), { ALLOWED_TAGS, ALLOWED_ATTR })
 }
 
@@ -43,7 +42,7 @@ function createButton(label: string): HTMLButtonElement {
 async function choose(html: string, labels: string[]): Promise<number> {
     const elements: IoElements | null = getElements()
 
-    if (elements === null) return -1
+    if (elements == null) return -1
 
     const { message: messageElement, input: inputElement, actions: actionsElement }: IoElements = elements,
         buttons: HTMLButtonElement[] = labels.map((label: string): HTMLButtonElement => createButton(label))
@@ -97,7 +96,6 @@ export function showLog(severity: Severity, text: string): void {
 
     const entry: HTMLDivElement = document.createElement("div")
 
-    // eslint-disable-next-line unicorn/dom-node-dataset
     entry.setAttribute("data-severity", severity)
     entry.textContent = text
     logElement.append(entry)
@@ -124,7 +122,7 @@ export async function showConfirm(message: string, labels: Partial<ConfirmLabels
 export async function showPrompt(message: string, placeholder = ""): Promise<string | null> {
     const elements: IoElements | null = getElements()
 
-    if (elements === null) return null
+    if (elements == null) return null
 
     const { message: messageElement, input: inputElement, actions: actionsElement }: IoElements = elements
 

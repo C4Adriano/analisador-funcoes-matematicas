@@ -3,12 +3,15 @@
 *.code-workspace
 *.env*
 *.log
+*.py[cod]
 *.tmp
 *.tsbuildinfo
 *.txt
+!requirements-dev.txt
+.ruff_cache/
+__pycache__/
 .VSCodeCounter/
-.eslintcache
-.eslintcache-fast
+.eslintcache*
 .vscode/
 TODO.md
 dist/
@@ -16,3 +19,4 @@ i18n.lock.json
 node_modules/
 notes.md
 pessoal/
+supabase/.temp/

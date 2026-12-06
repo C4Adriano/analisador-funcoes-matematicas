@@ -15,7 +15,7 @@ export function configItem(message: string, name: ConfigKey): string {
     return tr("writing.currentDefault", { message, current: formatValue(Config[name]), default: formatValue(DEFAULT_CONFIG[name]) })
 }
 
-export function decimalOptions(number: string | number = 0, { type = "string", shouldRound = true, places = Config.decimalPlaces }: NumericOptions = {}): string {
+export function decimal(number: string | number = 0, { type = "string", shouldRound = true, places = Config.decimalPlaces }: NumericOptions = {}): string {
     let result = String(number)
 
     if (type === "number") return replace(result, ",", ".")

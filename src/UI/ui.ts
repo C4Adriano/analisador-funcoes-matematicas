@@ -1,9 +1,9 @@
 import { isInInterval, isNumber, isText } from "../Base/checks.js"
 import { Config } from "../Base/config.js"
 import { INPUT_FAILED } from "../Base/consts.js"
-import { abs, add, round } from "../Base/numeric.js"
+import { round } from "../Base/numeric.js"
 import { tr } from "../Lang/i18n.js"
-import { decimalOptions, subscript } from "../Lang/writing.js"
+import { decimal, subscript } from "../Lang/writing.js"
 import { State } from "../Math/state.js"
 import { isValidCommand, processCommand } from "./commands.js"
 import { input, isInputAccepted, notify, readText } from "./display.js"
@@ -36,7 +36,7 @@ function formatCoefficient<S extends Variable>(coef: NamedCoefficient<NoInfer<S>
     if (isText(coef)) return { hidden: false, text: symbol, negative: false }
 
     const n = coef,
-        absValue = abs(n)
+        absValue = Math.abs(n)
 
     if (n === 0 && !(Config.showTrivialFactors === "zero" || Config.showTrivialFactors === "on")) return { hidden: true, text: "", negative: false }
 
@@ -91,16 +91,16 @@ export async function inputCommands(message = "", { explanation = "", type = "st
         if (!(await isInputAccepted(text, type))) continue
         if (type === "string") return text
 
-        const value: number | null = round(Number(decimalOptions(text, { type: "number" })), places)
+        const value: number | null = round(Number(decimal(text, { type: "number" })), places)
         if (isNumber(value)) return value
     } while (limit++ < Config.iterationLimit)
 
     return INPUT_FAILED
 }
 
-export function rangeOptions(message: string, options?: RangeOptions & { commands?: false }): Promise<number>
-export function rangeOptions(message: string, options?: RangeOptions): Promise<number | CommandNames>
-export async function rangeOptions(message = "", { explanation = "", min = 0, max = 1, places = 0, commands = false }: RangeOptions = {}): Promise<number | CommandNames> {
+export function range(message: string, options?: RangeOptions & { commands?: false }): Promise<number>
+export function range(message: string, options?: RangeOptions): Promise<number | CommandNames>
+export async function range(message = "", { explanation = "", min = 0, max = 1, places = 0, commands = false }: RangeOptions = {}): Promise<number | CommandNames> {
     let value: number | CommandNames | typeof INPUT_FAILED
 
     if (max < min) [max, min] = [min, max]
@@ -109,15 +109,14 @@ export async function rangeOptions(message = "", { explanation = "", min = 0, ma
         value = commands ? await inputCommands(message, { placeholder: String(min), type: "number", places, explanation }) : await input(message, { placeholder: String(min), type: "number", places, explanation })
 
         if (isValidCommand(value)) return value
-        if (isNumber(value) && !isInInterval(value, [min, max])) await notify(`${tr("errors.error001", { firstValue: add(min, min === 0 ? 1 : 0), max })} ${min === 0 ? tr("errors.zeroToBack") : ""}`, { explanation: tr("errors.error001Exp"), type: "error" })
+        if (isNumber(value) && !isInInterval(value, [min, max])) await notify(`${tr("errors.error001", { firstValue: min + min === 0 ? 1 : 0, max })} ${min === 0 ? tr("errors.zeroToBack") : ""}`, { explanation: tr("errors.error001Exp"), type: "error" })
     } while (isNumber(value) && !isInInterval(value, [min, max]))
 
     return value === INPUT_FAILED ? 0 : value
 }
 
 export async function resolveFunction({ a = State.current.a, b = State.current.b, c = State.current.c }: Partial<NamedCoefficients> = {}, kind: FunctionType = "poly", shouldShow = true): Promise<void> {
-    if (!shouldShow || Config.showFunction === "off") return
-    if (Config.showFunction === "changed" && !State.funcChanged) return
+    if (!shouldShow || Config.showFunction === "off" || (Config.showFunction === "changed" && !State.funcChanged)) return
     const coefs: NamedCoefficients = { a, b, c }
 
     await notify(

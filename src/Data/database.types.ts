@@ -6,22 +6,116 @@ export type Database = {
     __InternalSupabase: { PostgrestVersion: "14.18" }
     public: {
         Tables: {
+            configs: {
+                Row: {
+                    angle_unit: Database["public"]["Enums"]["angle_unit"]
+                    decimal_places: number
+                    decimal_separator: Database["public"]["Enums"]["decimal_separator"]
+                    div_precision: number
+                    exit_confirm: Database["public"]["Enums"]["toggle"]
+                    id: number
+                    implicit_multi: Database["public"]["Enums"]["toggle"]
+                    input_confirm: Database["public"]["Enums"]["toggle"]
+                    iteration_limit: number
+                    language: Database["public"]["Enums"]["app_language"]
+                    log_precision: number
+                    show_accents: Database["public"]["Enums"]["toggle"]
+                    show_errors: Database["public"]["Enums"]["toggle"]
+                    show_explanations: Database["public"]["Enums"]["toggle"]
+                    show_function: Database["public"]["Enums"]["show_function"]
+                    show_trivial_factors: Database["public"]["Enums"]["trivial_factors"]
+                    show_unicode: Database["public"]["Enums"]["toggle"]
+                    show_welcome: Database["public"]["Enums"]["toggle"]
+                    text_case: Database["public"]["Enums"]["text_case"]
+                }
+                Insert: {
+                    angle_unit: Database["public"]["Enums"]["angle_unit"]
+                    decimal_places: number
+                    decimal_separator: Database["public"]["Enums"]["decimal_separator"]
+                    div_precision: number
+                    exit_confirm: Database["public"]["Enums"]["toggle"]
+                    id?: never
+                    implicit_multi: Database["public"]["Enums"]["toggle"]
+                    input_confirm: Database["public"]["Enums"]["toggle"]
+                    iteration_limit: number
+                    language: Database["public"]["Enums"]["app_language"]
+                    log_precision: number
+                    show_accents: Database["public"]["Enums"]["toggle"]
+                    show_errors: Database["public"]["Enums"]["toggle"]
+                    show_explanations: Database["public"]["Enums"]["toggle"]
+                    show_function: Database["public"]["Enums"]["show_function"]
+                    show_trivial_factors: Database["public"]["Enums"]["trivial_factors"]
+                    show_unicode: Database["public"]["Enums"]["toggle"]
+                    show_welcome: Database["public"]["Enums"]["toggle"]
+                    text_case: Database["public"]["Enums"]["text_case"]
+                }
+                Update: {
+                    angle_unit?: Database["public"]["Enums"]["angle_unit"]
+                    decimal_places?: number
+                    decimal_separator?: Database["public"]["Enums"]["decimal_separator"]
+                    div_precision?: number
+                    exit_confirm?: Database["public"]["Enums"]["toggle"]
+                    id?: never
+                    implicit_multi?: Database["public"]["Enums"]["toggle"]
+                    input_confirm?: Database["public"]["Enums"]["toggle"]
+                    iteration_limit?: number
+                    language?: Database["public"]["Enums"]["app_language"]
+                    log_precision?: number
+                    show_accents?: Database["public"]["Enums"]["toggle"]
+                    show_errors?: Database["public"]["Enums"]["toggle"]
+                    show_explanations?: Database["public"]["Enums"]["toggle"]
+                    show_function?: Database["public"]["Enums"]["show_function"]
+                    show_trivial_factors?: Database["public"]["Enums"]["trivial_factors"]
+                    show_unicode?: Database["public"]["Enums"]["toggle"]
+                    show_welcome?: Database["public"]["Enums"]["toggle"]
+                    text_case?: Database["public"]["Enums"]["text_case"]
+                }
+                Relationships: []
+            }
             funcs: {
-                Row: { func_type: string; id: number; value_a: number; value_b: number; value_c: number }
-                Insert: { func_type: string; id?: never; value_a: number; value_b: number; value_c: number }
-                Update: { func_type?: string; id?: never; value_a?: number; value_b?: number; value_c?: number }
+                Row: { func_type: Database["public"]["Enums"]["func_type"]; id: number; value_a: number | null; value_b: number | null; value_c: number | null }
+                Insert: { func_type: Database["public"]["Enums"]["func_type"]; id?: never; value_a: number | null; value_b: number | null; value_c: number | null }
+                Update: { func_type?: Database["public"]["Enums"]["func_type"]; id?: never; value_a?: number | null; value_b?: number | null; value_c?: number | null }
                 Relationships: []
             }
             profiles: {
-                Row: { configs: Json; current_status: Json; id: string; name: string; role: string }
-                Insert: { configs?: Json; current_status?: Json; id: string; name: string; role?: string }
-                Update: { configs?: Json; current_status?: Json; id?: string; name?: string; role?: string }
-                Relationships: []
+                Row: { config_id: number | null; func_id: number | null; id: string; name: string; role: Database["public"]["Enums"]["user_role"] }
+                Insert: { config_id?: number | null; func_id?: number | null; id: string; name: string; role?: Database["public"]["Enums"]["user_role"] }
+                Update: { config_id?: number | null; func_id?: number | null; id?: string; name?: string; role?: Database["public"]["Enums"]["user_role"] }
+                Relationships: [
+                    {
+                        foreignKeyName: "profiles_config_id_fkey"
+                        columns: ["config_id"]
+                        isOneToOne: false
+                        referencedRelation: "configs"
+                        referencedColumns: ["id"]
+                    },
+                    {
+                        foreignKeyName: "profiles_func_id_fkey"
+                        columns: ["func_id"]
+                        isOneToOne: false
+                        referencedRelation: "funcs"
+                        referencedColumns: ["id"]
+                    },
+                ]
             }
         }
         Views: { [_ in never]: never }
-        Functions: { [_ in never]: never }
-        Enums: { [_ in never]: never }
+        Functions: {
+            save_config: { Args: { p_data?: Json }; Returns: undefined }
+            save_func: { Args: { p_data?: Json }; Returns: undefined }
+        }
+        Enums: {
+            angle_unit: "deg" | "rad"
+            app_language: "pt-br" | "pt-pt" | "en-us" | "en-gb" | "es-419" | "es-es"
+            decimal_separator: "comma" | "dot"
+            func_type: "poly" | "exp" | "log" | "sin" | "cos" | "tan" | "csc" | "sec" | "cot"
+            show_function: "on" | "off" | "changed"
+            text_case: "default" | "uppercase" | "capitalized" | "lowercase"
+            toggle: "on" | "off"
+            trivial_factors: "on" | "off" | "zero" | "one"
+            user_role: "user" | "admin"
+        }
         CompositeTypes: { [_ in never]: never }
     }
 }
@@ -87,4 +181,18 @@ export type CompositeTypes<
       ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
       : never
 
-export const Constants = { public: { Enums: {} } } as const
+export const Constants = {
+    public: {
+        Enums: {
+            angle_unit: ["deg", "rad"],
+            app_language: ["pt-br", "pt-pt", "en-us", "en-gb", "es-419", "es-es"],
+            decimal_separator: ["comma", "dot"],
+            func_type: ["poly", "exp", "log", "sin", "cos", "tan", "csc", "sec", "cot"],
+            show_function: ["on", "off", "changed"],
+            text_case: ["default", "uppercase", "capitalized", "lowercase"],
+            toggle: ["on", "off"],
+            trivial_factors: ["on", "off", "zero", "one"],
+            user_role: ["user", "admin"],
+        },
+    },
+} as const

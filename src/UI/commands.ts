@@ -4,7 +4,7 @@ import { configItem, lowercase, noAccents } from "../Lang/writing.js"
 import { State } from "../Math/state.js"
 import { banner } from "./banner.js"
 import { confirmLanguageChange, isActionConfirmed, notify } from "./display.js"
-import { rangeOptions } from "./ui.js"
+import { range } from "./ui.js"
 
 type CommandAction = (argument: boolean | null, parts: [cmd: string, raw: string]) => CommandNames | Promise<CommandNames | null> | Promise<void>
 
@@ -12,7 +12,7 @@ function toggle(argument: boolean | null, key: ConfigKey): Toggle
 function toggle<const Values extends readonly [string, string]>(argument: boolean | null, key: ConfigKey, values: Values): Values[number]
 function toggle(argument: boolean | null, key: ConfigKey, values: readonly [string, string] = ["on", "off"]): string {
     const [first, second] = values
-    return argument === null ? (Config[key] === first ? second : first) : argument ? first : second
+    return argument == null ? (Config[key] === first ? second : first) : argument ? first : second
 }
 
 async function change<K extends ConfigKey>(name: K, value?: ConfigType[K] | null): Promise<void> {
@@ -53,7 +53,7 @@ async function help(specific: string): Promise<void> {
     do {
         page = Math.min(Math.max(page, 1), total)
 
-        answer = await rangeOptions(
+        answer = await range(
             `=== ${tr("commands.help")} ===<br>${tr("commands.page")} ${page}/${total}${key
                 .slice((page - 1) * 5, Math.min(page * 5, key.length))
                 .map(name => `<br>/${name} — ${cmds[name]!.short}<br> ↳ ${[name, ...cmds[name]!.variations].join(", ")}`)
@@ -97,7 +97,7 @@ function listCmds(): Record<string, { short: string; long: string; variations: s
                 do {
                     page = Math.min(Math.max(page, 1), total)
 
-                    answer = await rangeOptions(
+                    answer = await range(
                         `=== ${tr("commands.search")}"${term}" ===<br>${results.length} ${tr("commands.resultsSearch")}${page}/${total}<br>${results
                             .slice((page - 1) * 5, Math.min(page * 5, results.length))
                             .map(name => `<br>/${name} — ${cmds[name]!.short}`)

@@ -6,13 +6,14 @@ import { PLACES, PRECISIONS } from "./quantity.js"
 
 export type ConfigType = { [K in keyof ConfigStore as ConfigStore[K] extends (...parameters: never[]) => unknown ? never : K]: ConfigStore[K] }
 export type ConfigKey = keyof ConfigType
+type EverySet = string | number | typeof PRECISIONS | typeof PLACES
 
 const TOGGLE_KEYS = ["exitConfirm", "implicitMulti", "inputConfirm", "showAccents", "showErrors", "showExplanations", "showUnicode", "showWelcome"] as const satisfies readonly ConfigKey[],
-    TOGGLE = new Set(["on", "off"]),
-    PLACE_SET: ReadonlySet<unknown> = new Set(PLACES),
-    PRECISION_SET: ReadonlySet<unknown> = new Set(PRECISIONS),
-    VALID_VALUES: Partial<Record<ConfigKey, ReadonlySet<unknown>>> = {
-        ...Object.fromEntries(TOGGLE_KEYS.map(key => [key, TOGGLE])),
+    TOGGLE_SET = new Set<Toggle>(["on", "off"]),
+    PLACE_SET: ReadonlySet<(typeof PLACES)[number]> = new Set<(typeof PLACES)[number]>(PLACES),
+    PRECISION_SET: ReadonlySet<(typeof PRECISIONS)[number]> = new Set<(typeof PRECISIONS)[number]>(PRECISIONS),
+    VALID_VALUES: Partial<Record<ConfigKey, ReadonlySet<EverySet>>> = {
+        ...Object.fromEntries(TOGGLE_KEYS.map(key => [key, TOGGLE_SET])),
         angleUnit: new Set(["deg", "rad"]),
         decimalPlaces: PLACE_SET,
         decimalSeparator: new Set(["comma", "dot"]),
@@ -24,12 +25,8 @@ const TOGGLE_KEYS = ["exitConfirm", "implicitMulti", "inputConfirm", "showAccent
         textCase: new Set(["default", "uppercase", "capitalized", "lowercase"]),
     }
 
-function isValidConfig(key: ConfigKey, value: unknown, fallback: unknown): boolean {
-    if (typeof value !== typeof fallback) return false
-    if (key !== "iterationLimit") return VALID_VALUES[key]?.has(value) ?? true
-
-    const limit = Number(value)
-    return limit >= 100 && limit <= 10_000
+function isValidConfig(key: ConfigKey, value: EverySet, fallback: EverySet): boolean {
+    return typeof value === typeof fallback ? (key === "iterationLimit" ? Number(value) >= 100 && Number(value) <= 10_000 : (VALID_VALUES[key]?.has(value) ?? true)) : false
 }
 
 class ConfigStore {
@@ -52,27 +49,10 @@ class ConfigStore {
     public showWelcome: Toggle = "off"
     public textCase: TextCase = "default"
 
-    public apply(values: Readonly<Record<string, unknown>>): LoadOptions {
-        const defaults = new ConfigStore()
-        let hasFound = false
-
-        for (const key of Object.keys(defaults) as ConfigKey[]) {
-            if (!Object.hasOwn(values, key)) continue
-
-            hasFound = true
-            const value: unknown = values[key]
-
-            if (isValidConfig(key, value, defaults[key])) Object.assign(this, { [key]: value })
-            else console.warn(`[Config] Invalid value ${JSON.stringify(value)} for "${key}"; using default ${JSON.stringify(defaults[key])}.`)
-        }
-
-        return hasFound ? "loaded" : "empty"
-    }
-
     public async load(): Promise<LoadOptions> {
         const row: Record<string, unknown> | null = await readRow("configs")
 
-        return row === null ? "empty" : this.apply(Object.fromEntries(Object.entries(row).map(([key, value]: [string, unknown]): [string, unknown] => [key.replaceAll(/_([a-z])/gv, (_match: string, letter: string): string => letter.toUpperCase()), value])))
+        return row == null ? "empty" : this.#apply(Object.fromEntries(Object.entries(row).map(([key, value]: [string, unknown]): [string, unknown] => [key.replaceAll(/_([a-z])/gv, (_match: string, letter: string): string => letter.toUpperCase()), value])))
     }
 
     public async save(): Promise<void> {
@@ -86,6 +66,22 @@ class ConfigStore {
         emitChange()
 
         await removeRow("configs")
+    }
+
+    #apply(values: Readonly<Record<string, unknown>>): LoadOptions {
+        const defaults = new ConfigStore()
+        let hasFound = false
+
+        for (const key of Object.keys(defaults) as ConfigKey[]) {
+            if (!Object.hasOwn(values, key)) continue
+
+            hasFound = true
+            const value: unknown = values[key]
+
+            isValidConfig(key, value as EverySet, defaults[key]) ? Object.assign(this, { [key]: value }) : console.warn(`[Config] Invalid value “${JSON.stringify(value)}” for “${key}”; using default ${JSON.stringify(defaults[key])}.`)
+        }
+
+        return hasFound ? "loaded" : "empty"
     }
 }
 

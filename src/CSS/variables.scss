@@ -1,16 +1,16 @@
 :root {
-    --bg-color: #ffffff;
+    --bg-color: #fff;
     --text-color: #800080;
-    --title-color: #ff0000;
-    --link-hover-color: #0000ff;
+    --title-color: #f00;
+    --link-hover-color: #00f;
     --accent-color: #ff8c42;
     --accent-strong: #c84b31;
     --nav-bg: #f0f0f0;
     --nav-link-color: #800080;
     --nav-link-hover-bg: #800080;
-    --nav-link-hover-color: #ffffff;
-    --nav-page-color: #ff0000;
-    --global-border-color: #cccccc;
+    --nav-link-hover-color: #fff;
+    --nav-page-color: #f00;
+    --global-border-color: #ccc;
     --global-radius-sm: 4px;
     --global-space-xs: 4px;
     --global-space-sm: 8px;
@@ -27,18 +27,18 @@
 }
 
 #theme-toggle:checked ~ .theme-root {
-    --bg-color: #000000;
-    --text-color: #ff0000;
+    --bg-color: #000;
+    --text-color: #f00;
     --title-color: #800080;
     --link-hover-color: #add8e6;
     --accent-color: #ffa94d;
     --accent-strong: #ff6b6b;
-    --nav-bg: #333333;
-    --nav-link-color: #ff0000;
-    --nav-link-hover-bg: #ff0000;
-    --nav-link-hover-color: #000000;
+    --nav-bg: #333;
+    --nav-link-color: #f00;
+    --nav-link-hover-bg: #f00;
+    --nav-link-hover-color: #000;
     --nav-page-color: #880080;
-    --global-border-color: #555555;
+    --global-border-color: #555;
 }
 
 .theme-button::after {

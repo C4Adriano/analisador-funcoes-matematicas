@@ -14,7 +14,7 @@ export function useSync(): void {
         if (!ready) return
 
         async function run(): Promise<void> {
-            if (userId === null) {
+            if (userId == null) {
                 Object.assign(Config, DEFAULT_CONFIG)
                 State.current.reset()
             } else {
@@ -25,9 +25,12 @@ export function useSync(): void {
             emitChange()
         }
 
-        // eslint-disable-next-line unicorn/prefer-await
-        run().catch((error: unknown): void => {
-            report("warning", "sync", Error.isError(error) ? error.message : String(error))
-        })
+        void (async (): Promise<void> => {
+            try {
+                await run()
+            } catch (error: unknown) {
+                report("warning", "sync", Error.isError(error) ? error.message : String(error))
+            }
+        })()
     }, [ready, userId])
 }

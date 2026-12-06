@@ -1,10 +1,7 @@
-export const PLACES = [0, 3, 4, 5, 6, 7, 8, 9, 10, 20] as const
-export const PRECISIONS = [1e-6, 1e-7, 1e-8, 1e-9, 1e-10, 1e-11, 1e-12] as const
+import { isRecord } from "./checks.js"
 
-export function ensureReal(value: number): number {
-    if (Number.isFinite(value)) return value
-    throw new RangeError("ensureReal: value is not finite", { cause: value })
-}
+export const PLACES = [0, 3, 4, 5, 6, 7, 8, 9, 10, 20] as const,
+    PRECISIONS = [1e-6, 1e-7, 1e-8, 1e-9, 1e-10, 1e-11, 1e-12] as const
 
 export function toPlaces(value: unknown): Places | null {
     return (PLACES as readonly unknown[]).includes(value) ? (value as Places) : null
@@ -19,35 +16,35 @@ export function isLogBase(value: number): boolean {
 }
 
 export function toRadians(angle: number): number {
-    return ensureReal((angle * Math.PI) / 180)
+    return (angle * Math.PI) / 180
 }
 
 export function toDegrees(angle: number): number {
-    return ensureReal((angle * 180) / Math.PI)
+    return (angle * 180) / Math.PI
 }
 
 export function sin(angle: number): number {
-    return ensureReal(Math.sin(angle))
+    return Math.sin(angle)
 }
 
 export function cos(angle: number): number {
-    return ensureReal(Math.cos(angle))
+    return Math.cos(angle)
 }
 
 export function tan(angle: number): number {
-    return ensureReal(Math.tan(angle))
+    return Math.tan(angle)
 }
 
 export function real(value: number): RealQuantity {
-    return { kind: "real", value: ensureReal(value) }
+    return { kind: "real", value }
 }
 
 export function complex(re: number, im: number): ComplexQuantity {
-    return { kind: "complex", re: ensureReal(re), im: ensureReal(im) }
+    return { kind: "complex", re, im }
 }
 
 export function toAngle(value: number): AngleQuantity {
-    return { kind: "angle", radians: ensureReal(value) }
+    return { kind: "angle", radians: value }
 }
 
 function fromDegrees(value: number): AngleQuantity {
@@ -91,8 +88,8 @@ function divComplex(left: RealQuantity | ComplexQuantity, right: RealQuantity | 
 
 function powComplex(base: ComplexQuantity, exponent: RealQuantity): Quantity {
     const modulus: number = Math.hypot(base.re, base.im) ** exponent.value,
-        theta: number = Math.atan2(base.im, base.re) * exponent.value
-    return toQuantity(modulus * Math.cos(theta), modulus * Math.sin(theta))
+        Θ: number = Math.atan2(base.im, base.re) * exponent.value
+    return toQuantity(modulus * Math.cos(Θ), modulus * Math.sin(Θ))
 }
 
 function powReal(base: RealQuantity, exponent: RealQuantity): Quantity {
@@ -152,5 +149,5 @@ export function isFunctionName(text: string): text is FunctionName {
 }
 
 export function isInvalid(value: unknown): value is Invalid {
-    return typeof value === "object" && value != null && "kind" in value && value.kind === "invalid" && "reason" in value
+    return isRecord(value) && "kind" in value && value["kind"] === "invalid" && "reason" in value
 }

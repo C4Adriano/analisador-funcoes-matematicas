@@ -1,9 +1,9 @@
 import { isNumber, isText } from "../Base/checks.js"
 import { Config } from "../Base/config.js"
 import { INPUT_FAILED, UNKNOWN_TOKEN } from "../Base/consts.js"
-import { log, power, round } from "../Base/numeric.js"
+import { log, round } from "../Base/numeric.js"
 import { callFunction, complex, isFunctionName, isInvalid, isLogBase, operate, real, SUFFIXES } from "../Base/quantity.js"
-import { decimalOptions } from "../Lang/writing.js"
+import { decimal } from "../Lang/writing.js"
 import { State } from "./state.js"
 
 const COEF_KEYS: readonly Variable[] = ["a", "b", "c"]
@@ -150,20 +150,20 @@ export async function variables<Name extends Variable>(io: AlgebraIO, name: Name
         const asked: string | typeof INPUT_FAILED = await io.askExpression(name, placeholder)
         if (asked === INPUT_FAILED) return name
 
-        const raw: string = decimalOptions(asked, { type: "number" }),
+        const raw: string = decimal(asked, { type: "number" }),
             result: ExpressionResult<typeof UNKNOWN_TOKEN> = evaluateExpression(raw)
 
         if (result.kind === "symbol") return name
 
         if (result.kind === "invalid") {
             if (result.error != null) await io.expressionError(result.error)
-            placeholder = decimalOptions(raw)
+            placeholder = decimal(raw)
             continue
         }
 
         if (result.value.kind !== "real") {
             await io.expressionError({ kind: "notReal", actual: result.value.kind })
-            placeholder = decimalOptions(raw)
+            placeholder = decimal(raw)
             continue
         }
 
@@ -278,7 +278,7 @@ async function solveExponential(coefs: NamedCoefficients, askPoints: PointsReade
 
     const linearKeys = new Set<Variable>(["b", "c"])
     if (unknownKeys.every(key => linearKeys.has(key))) {
-        const linear: NamedCoefficients | null = solveLinearCoefs({ b: x => power(numeric(coefs.a), x), c: () => 1 }, coefs, unknownKeys, await askPoints(unknownKeys.length as Count))
+        const linear: NamedCoefficients | null = solveLinearCoefs({ b: x => numeric(coefs.a) ** x, c: () => 1 }, coefs, unknownKeys, await askPoints(unknownKeys.length as Count))
         return linear == null ? { kind: "invalid" } : { kind: "valid", value: linear }
     }
 

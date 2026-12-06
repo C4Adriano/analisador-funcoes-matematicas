@@ -21,8 +21,8 @@
         "types": ["node"],
         "verbatimModuleSyntax": true
     },
-    "exclude": ["**/node_modules", "dist"],
+    "exclude": ["**/node_modules", "dist", "**/.VSCodeCounter", "**/.vscode", "**/.ruff_cache", "**/__pycache__", "**/*.tsbuildinfo", "pessoal", "supabase/.temp"],
     "files": ["src/global.d.ts"],
-    "include": ["**/*.ts*", "pessoal/run.js", "pessoal/node-shim.js", "pessoal/experimento.js"],
-    "watchOptions": { "excludeDirectories": ["**/node_modules", "dist"] }
+    "include": ["**/*.ts*"],
+    "watchOptions": { "excludeDirectories": ["**/node_modules", "dist", "**/.VSCodeCounter", "**/.vscode", "**/.ruff_cache", "**/__pycache__", "pessoal", "supabase/.temp"] }
 }

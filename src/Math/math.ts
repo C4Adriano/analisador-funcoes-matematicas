@@ -13,15 +13,7 @@ function isFunctionType(value: unknown): value is FunctionType {
 }
 
 function parseSavedCoef<T extends Variable>(raw: unknown, variable: T): NamedCoefficient<T> | null {
-    let result: NamedCoefficient<T> | null = null
-
-    if (raw === variable) result = variable
-    else if (isNumber(raw) || isText(raw)) {
-        const value = Number(raw)
-        if (isNumber(value)) result = value
-    }
-
-    return result
+    return raw === variable ? variable : isNumber(Number(raw)) ? Number(raw) : null
 }
 
 export function settleCoef<T extends Variable>(value: NamedCoefficient<T>): NamedCoefficient<T> {
@@ -57,20 +49,8 @@ export class MathFunction {
         return isNumber(this.numericA) && isNumber(this.numericB) && isNumber(this.numericC)
     }
 
-    public get variableA(): boolean {
-        return this.a === "a"
-    }
-
-    public get variableB(): boolean {
-        return this.b === "b"
-    }
-
-    public get variableC(): boolean {
-        return this.c === "c"
-    }
-
     public get variableCoefs(): boolean {
-        return this.variableA || this.variableB || this.variableC
+        return this.a === "a" || this.b === "b" || this.c === "c"
     }
 
     public get isConstant(): boolean {
@@ -79,10 +59,6 @@ export class MathFunction {
 
     public get isAffine(): boolean {
         return this.numericA === 0 && this.numericB !== 0
-    }
-
-    public get isQuadratic(): boolean {
-        return this.numericA !== 0
     }
 
     public get isValidExpLog(): boolean {
@@ -140,30 +116,13 @@ export class MathFunction {
     public async save(): Promise<void> {
         emitChange()
 
-        // eslint-disable-next-line camelcase
         await writeRow("funcs", { func_type: this.type, value_a: isNumber(this.a) ? this.a : null, value_b: isNumber(this.b) ? this.b : null, value_c: isNumber(this.c) ? this.c : null })
-    }
-
-    public apply(values: Readonly<Record<"a" | "b" | "c" | "type", unknown>>): LoadOptions {
-        const a = parseSavedCoef(values.a, "a"),
-            b = parseSavedCoef(values.b, "b"),
-            c = parseSavedCoef(values.c, "c"),
-            type: unknown = values.type
-
-        if (a == null || b == null || c == null || !isFunctionType(type)) return "corrupted"
-
-        this.a = a
-        this.b = b
-        this.c = c
-        this.type = type
-
-        return "loaded"
     }
 
     public async load(): Promise<LoadOptions> {
         const row: Record<string, unknown> | null = await readRow("funcs")
 
-        return row === null ? "empty" : this.apply({ a: row["value_a"] ?? "a", b: row["value_b"] ?? "b", c: row["value_c"] ?? "c", type: row["func_type"] })
+        return row == null ? "empty" : this.#apply({ a: row["value_a"] ?? "a", b: row["value_b"] ?? "b", c: row["value_c"] ?? "c", type: row["func_type"] })
     }
 
     public reset(): void {
@@ -171,5 +130,21 @@ export class MathFunction {
         this.b = DEFAULT_FUNCTION.b
         this.c = DEFAULT_FUNCTION.c
         this.type = DEFAULT_FUNCTION.type
+    }
+
+    #apply(values: Readonly<Record<"a" | "b" | "c" | "type", unknown>>): LoadOptions {
+        const a = parseSavedCoef(values.a, "a"),
+            b = parseSavedCoef(values.b, "b"),
+            c = parseSavedCoef(values.c, "c"),
+            type: unknown = values.type
+
+        if (!isNumber(a) || !isNumber(b) || !isNumber(c) || !isFunctionType(type)) return "corrupted"
+
+        this.a = a
+        this.b = b
+        this.c = c
+        this.type = type
+
+        return "loaded"
     }
 }

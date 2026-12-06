@@ -1,0 +1,9 @@
+[sqlfluff]
+dialect = postgres
+templater = raw
+rules = core
+exclude_rules = capitalisation.keywords,layout.spacing,layout.indent,layout.functions,layout.select_targets
+max_line_length = 300
+
+[sqlfluff:rules:references.keywords]
+ignore_words = language,name,role

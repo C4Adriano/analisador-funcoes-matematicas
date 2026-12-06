@@ -15,10 +15,9 @@ async function currentUserId(client: SupabaseClient): Promise<string | null> {
 
 async function save(table: Table, values: Readonly<Record<string, unknown>> | null): Promise<void> {
     const result: Result<null> = await request("database", async (client: SupabaseClient): Promise<Outcome<null>> => {
-        if ((await currentUserId(client)) === null) return { data: null, error: null }
+        if ((await currentUserId(client)) == null) return { data: null, error: null }
 
-        // eslint-disable-next-line camelcase
-        const response: { error: { message: string } | null } = values === null ? await client.rpc(SAVE_FUNCTIONS[table]) : await client.rpc(SAVE_FUNCTIONS[table], { p_data: values })
+        const response: { error: { message: string } | null } = values == null ? await client.rpc(SAVE_FUNCTIONS[table]) : await client.rpc(SAVE_FUNCTIONS[table], { p_data: values })
 
         return { data: null, error: response.error }
     })
@@ -30,11 +29,11 @@ export async function readRow(table: Table): Promise<Record<string, unknown> | n
     const result: Result<Record<string, unknown> | null> = await request("database", async (client: SupabaseClient): Promise<Outcome<Record<string, unknown> | null>> => {
         const id: string | null = await currentUserId(client)
 
-        if (id === null) return { data: null, error: null }
+        if (id == null) return { data: null, error: null }
 
         const response: { data: unknown; error: { message: string } | null } = await client.from("profiles").select(`${table}(*)`).eq("id", id).maybeSingle()
 
-        if (response.error !== null || !isRecord(response.data)) return { data: null, error: response.error }
+        if (response.error != null || !isRecord(response.data)) return { data: null, error: response.error }
 
         const row: unknown = response.data[table]
 

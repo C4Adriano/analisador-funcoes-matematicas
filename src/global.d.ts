@@ -58,6 +58,7 @@ declare global {
 
     interface InputOptions<T extends ValueTypeName = ValueTypeName> extends TypedOptions<T> {
         placeholder?: string
+        commands?: boolean
     }
 
     interface RangeOptions extends BaseOptions {

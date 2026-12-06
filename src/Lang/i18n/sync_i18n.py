@@ -2,6 +2,7 @@
 # Copyright (c) 2025-present Adriano Lima
 # Licensed under LICENSE.md. All rights reserved.
 #
+"""Synchronize locale JSON files, generated variants, and derived artifacts."""
 
 import argparse
 from collections.abc import Callable, Iterator, Sequence
@@ -13,10 +14,12 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import time
 import traceback
-from typing import NamedTuple, cast
+from typing import NamedTuple, TextIO, cast
 
 type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None
 type JsonObject = dict[str, JsonValue]
@@ -28,8 +31,10 @@ VARIANTS = {"pt-PT": "pt-BR", "en-GB": "en-US", "es-ES": "es-419"}
 TODO_MARKER = "[//TODO]"
 PAUSE_SECONDS = 0.5
 MAX_LISTED = 10
+VERBOSE_LEVEL = 2
 TAG_WIDTH = 12
 WIDTH = 60
+JSON_ERROR_PREVIEW_LENGTH = 100
 INDENT = " " * TAG_WIDTH
 TAGS = {
     "ok": "OK",
@@ -71,15 +76,21 @@ SCHEMA_TYPES: dict[type, str] = {
 
 
 class Msg:
+    """Define user-facing CLI messages and formatting templates."""
+
     TITLE = "Sincronização dos arquivos de i18n"
     HEADER_DIR = "Diretório: {path}"
     HEADER_MASTER = "Arquivo mestre: {name}.json"
-    SEC_BASES = "1/5  Bases em relação ao mestre ({master}.json)"
-    SEC_VARIANTS = "2/5  Variantes (base + regras + overrides)"
-    SEC_ORPHANS = "3/5  Chaves órfãs nas bases"
-    SEC_PLACEHOLDERS = "4/5  {{placeholders}}"
-    SEC_ARTIFACTS = "5/5  Schema e .d.ts"
+    SEC_BASES = "1/6  Bases em relação ao mestre ({master}.json)"
+    SEC_VARIANTS = "2/6  Variantes (base + regras + overrides)"
+    SEC_ORPHANS = "3/6  Chaves órfãs nas bases"
+    SEC_PLACEHOLDERS = "4/6  {{placeholders}}"
+    SEC_ARTIFACTS = "5/6  Schema e .d.ts"
+    SEC_FORMAT = "6/6  Formatação dos arquivos de tradução"
     SEC_SUMMARY = "Resumo"
+    TIMING_HEADER = "Tempo por etapa:"
+    TIMING_LINE = "  {label}: {seconds:.3f}s"
+    TIMING_TOTAL = "Tempo total: {seconds:.3f}s"
     MORE = "... e mais {count} (use -v para listar tudo)"
     BASE_MISSING = "{name}.json não foi encontrado em {dir}; a base foi ignorada."
     BASE_MISSING_NOTE = "Variantes que dependem dela e não serão geradas: {variants}"
@@ -120,6 +131,8 @@ class Msg:
 
 
 class ErrorInfo(NamedTuple):
+    """Store the message, cause, and resolution for a synchronization error."""
+
     what: str
     cause: str
     fix: str
@@ -161,6 +174,11 @@ ERRORS: dict[str, ErrorInfo] = {
         "Os arquivos de i18n são sempre {{ ... }} com as chaves dentro.",
         "Corrija o arquivo para começar com {{ e terminar com }}.",
     ),
+    "E08": ErrorInfo(
+        "Node.js não foi encontrado no PATH; os arquivos de tradução não foram formatados.",
+        "A sincronização usa Node.js para executar Prettier.",
+        "Instale Node.js e rode a sincronização novamente.",
+    ),
     "E99": ErrorInfo(
         "Erro inesperado ({kind}): {detail}",
         "Provavelmente um bug do script ou um arquivo fora do formato esperado.",
@@ -181,38 +199,64 @@ JSON_HINTS: dict[str, str] = {
 }
 JSON_HINT_DEFAULT = "Erro de sintaxe perto dessa posição (vírgula, aspas ou chave faltando/sobrando)."
 
+ERROR_MASTER_MISSING = "E01"
+ERROR_JSON_ROOT_INVALID = "E07"
+ERROR_FILE_OPERATION = "E03"
+ERROR_OVERRIDE_EXISTS = "E04"
+ERROR_VARIANTS_MISSING = "E05"
+ERROR_OVERRIDE_MISSING = "E06"
+ERROR_NODE_MISSING = "E08"
+
 
 class SyncError(Exception):
+    """Represent an expected error with a stable code and display parameters."""
+
     def __init__(self, code: str, extra: list[str] | None = None, **params: object) -> None:
+        """Initialize an error with its code and optional display details."""
         super().__init__(code)
         self.code = code
         self.extra = extra or []
         self.params = params
 
 
+def _write_stdout(text: str = "") -> None:
+    _stdout().write(f"{text}\n")
+
+
+def _stdout() -> TextIO:
+    return cast("TextIO", sys.stdout)
+
+
 class Console:
+    """Render synchronized status messages for the command-line interface."""
+
     def __init__(self, verbosity: int, pause: float, *, color: bool = True) -> None:
+        """Initialize output settings and per-run counters."""
         self.verbosity = verbosity
         self.pause = pause
         self.sections = 0
         self.warnings = 0
-        self.color = color and sys.stdout.isatty() and ("NO_COLOR" not in os.environ and os.environ.get("TERM", "").lower() != "dumb")
+        self.color = color and _stdout().isatty() and ("NO_COLOR" not in os.environ and os.environ.get("TERM", "").lower() != "dumb")
 
     def paint(self, text: str, color: str) -> str:
+        """Apply an ANSI color when terminal colors are enabled."""
         return f"{COLORS[color]}{text}{RESET}" if self.color else text
 
     def plain_line(self, template: str, **params: object) -> str:
+        """Format a message template without writing it."""
         return template.format(**params)
 
     def line(self, template: str, *, level: int = 1, **params: object) -> None:
+        """Write a formatted line when its verbosity level is enabled."""
         if self.verbosity >= level:
-            print(self.paint(self.plain_line(template, **params), "line"))
+            _write_stdout(self.paint(self.plain_line(template, **params), "line"))
 
     def say(self, tag: str, template: str, *, level: int = 1, **params: object) -> None:
+        """Write a tagged message when its verbosity level is enabled."""
         if self.verbosity >= level:
             label = f"[{tag}]" if tag else ""
             prefix = f"{label:<{TAG_WIDTH}}"
-            print(f"{self.paint(prefix, self._tag_color(tag))}{template.format(**params)}")
+            _write_stdout(f"{self.paint(prefix, self._tag_color(tag))}{template.format(**params)}")
 
     def _tag_color(self, tag: str) -> str:
         for kind, name in TAGS.items():
@@ -222,40 +266,48 @@ class Console:
         return "error" if tag.startswith("ERRO") else "ok"
 
     def status(self, kind: str, template: str, *, level: int = 1, **params: object) -> None:
+        """Write a message using a named status tag."""
         self.say(TAGS[kind], template, level=level, **params)
 
     def ok(self, template: str, *, level: int = 1, **params: object) -> None:
+        """Write a successful status message."""
         self.status("ok", template, level=level, **params)
 
     def changed(self, template: str, *, level: int = 2, **params: object) -> None:
+        """Write a change status message."""
         self.status("changed", template, level=level, **params)
 
     def note(self, template: str, *, level: int = 1, **params: object) -> None:
+        """Write an untagged message."""
         self.say("", template, level=level, **params)
 
     def warn(self, template: str, **params: object) -> None:
+        """Count and write a warning."""
         self.warnings += 1
         self.status("warning", template, level=0, **params)
 
     def items(self, items: Sequence[str], *, level: int = 1) -> None:
+        """Write a bounded or complete list according to verbosity."""
         if self.verbosity < level:
             return
 
-        shown = items if self.verbosity >= 2 else items[:MAX_LISTED]
+        shown = items if self.verbosity >= VERBOSE_LEVEL else items[:MAX_LISTED]
 
         for item in shown:
             bullet = self.paint("-", "item")
-            print(f"{INDENT}{bullet} {item}")
+            _write_stdout(f"{INDENT}{bullet} {item}")
 
         if len(shown) < len(items):
             self.note(Msg.MORE, level=level, count=len(items) - len(shown))
 
     def header(self, title: str) -> None:
+        """Write the command-line header."""
         if self.verbosity >= 1:
-            print(self.paint(title, "title"))
-            print(self.paint("=" * WIDTH, "title"))
+            _write_stdout(self.paint(title, "title"))
+            _write_stdout(self.paint("=" * WIDTH, "title"))
 
     def section(self, title: str, **params: object) -> None:
+        """Write a section heading and pause between sections when configured."""
         if self.verbosity < 1:
             return
 
@@ -263,39 +315,47 @@ class Console:
             time.sleep(self.pause)
 
         self.sections += 1
-        print()
-        print(self.paint(title.format(**params), "section"))
-        print(self.paint("-" * WIDTH, "line"))
+        _write_stdout()
+        _write_stdout(self.paint(title.format(**params), "section"))
+        _write_stdout(self.paint("-" * WIDTH, "line"))
 
     def final(self, text: str) -> None:
+        """Write the final summary, respecting quiet mode."""
         if self.verbosity < 1:
             color = "warning" if "pendência" in text.lower() else "ok"
-            print(self.paint(Msg.FINAL_QUIET.format(text=text), color))
+            _write_stdout(self.paint(Msg.FINAL_QUIET.format(text=text), color))
             return
 
-        print()
+        _write_stdout()
         border = "=" * WIDTH
         color = "warning" if "pendência" in text.lower() else "ok"
-        print(self.paint(border, color))
-        print(self.paint(text, color))
-        print(self.paint(border, color))
+        _write_stdout(self.paint(border, color))
+        _write_stdout(self.paint(text, color))
+        _write_stdout(self.paint(border, color))
 
     def error(self, error: SyncError, script: str) -> None:
+        """Write the detailed explanation for an expected synchronization error."""
         what, cause, fix = ERRORS[error.code]
         params: dict[str, object] = {"script": script, **error.params}
         label = f"[ERRO {error.code}]"
-        print(f"{self.paint(f'{label:<{TAG_WIDTH}}', 'error')}{what.format(**params)}")
+        _write_stdout(f"{self.paint(f'{label:<{TAG_WIDTH}}', 'error')}{what.format(**params)}")
 
         for extra in error.extra:
-            print(self.paint(INDENT + extra, "line"))
+            _write_stdout(self.paint(INDENT + extra, "line"))
 
-        print(f"{INDENT}{self.paint('Causa:', 'warning')} {cause.format(**params)}")
-        print(f"{INDENT}{self.paint('Como resolver:', 'tip')} {fix.format(**params)}")
+        _write_stdout(f"{INDENT}{self.paint('Causa:', 'warning')} {cause.format(**params)}")
+        _write_stdout(f"{INDENT}{self.paint('Como resolver:', 'tip')} {fix.format(**params)}")
+
+
+def _new_words() -> dict[str, str]:
+    return {}
 
 
 @dataclass(frozen=True)
 class Rules:
-    words: dict[str, str] = field(default_factory=dict)  # type: ignore
+    """Group word, regex, and quotation transformations for one locale."""
+
+    words: dict[str, str] = field(default_factory=_new_words)
     regex: tuple[tuple[str, Replacement], ...] = ()
     quotes: tuple[str, str] | None = None
 
@@ -337,7 +397,7 @@ _NOT_ISE = frozenset(
         "seizing",
         "capsize",
         "capsized",
-    ]
+    ],
 )
 
 
@@ -420,7 +480,10 @@ RULES: dict[str, Rules] = {
 
 
 class Translator:
+    """Apply locale-specific transformations to translation data."""
+
     def __init__(self, rules: Rules) -> None:
+        """Compile a locale's replacement rules for repeated use."""
         self.words = {word.lower(): new for word, new in rules.words.items()}
         names = sorted(self.words, key=len, reverse=True)
         self.word_pattern = re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b", re.IGNORECASE) if names else None
@@ -432,13 +495,14 @@ class Translator:
                     "«": rules.quotes[0],
                     "”": rules.quotes[1],
                     "»": rules.quotes[1],
-                }
+                },
             )
             if rules.quotes
             else None
         )
 
     def swap(self, match: re.Match[str]) -> str:
+        """Replace a matched word while preserving its capitalization."""
         source = match.group(0)
         target = self.words[source.lower()]
 
@@ -448,6 +512,7 @@ class Translator:
         return target[0].upper() + target[1:] if source[0].isupper() else target
 
     def translate(self, text: str) -> str:
+        """Translate unprotected text while preserving placeholders."""
         parts = PROTECTED.split(text)
 
         for index in range(0, len(parts), 2):
@@ -464,6 +529,7 @@ class Translator:
         return "".join(parts)
 
     def derive(self, node: JsonValue) -> JsonValue:
+        """Recursively translate strings in a JSON-compatible value."""
         if isinstance(node, dict):
             return {key: self.derive(value) for key, value in node.items()}
 
@@ -471,6 +537,7 @@ class Translator:
 
 
 def display_path(path: Path) -> Path:
+    """Return a path relative to the current directory when possible."""
     try:
         return path.relative_to(Path.cwd())
     except ValueError:
@@ -478,10 +545,11 @@ def display_path(path: Path) -> Path:
 
 
 def json_error(path: Path, exc: json.JSONDecodeError) -> SyncError:
+    """Build a user-facing error with a source excerpt and correction hint."""
     lines = exc.doc.splitlines() or [""]
     text = lines[exc.lineno - 1] if exc.lineno <= len(lines) else ""
     text = text.replace("\t", " ").rstrip()
-    shown = text[:100] + ("..." if len(text) > 100 else "")
+    shown = text[:JSON_ERROR_PREVIEW_LENGTH] + ("..." if len(text) > JSON_ERROR_PREVIEW_LENGTH else "")
     prefix = f"linha {exc.lineno}: "
     hint = next(
         (hint for start, hint in JSON_HINTS.items() if exc.msg.startswith(start)),
@@ -503,25 +571,28 @@ def json_error(path: Path, exc: json.JSONDecodeError) -> SyncError:
 
 
 def load(path: Path) -> JsonObject:
+    """Load a UTF-8 JSON object and translate read or parse errors."""
     try:
-        with open(path, encoding="utf-8") as file:
+        with path.open(encoding="utf-8") as file:
             data = json.load(file)
     except json.JSONDecodeError as exc:
         raise json_error(path, exc) from exc
     except (OSError, UnicodeDecodeError) as exc:
-        raise SyncError("E03", action="ler", path=display_path(path), detail=str(exc)) from exc
+        raise SyncError(ERROR_FILE_OPERATION, action="ler", path=display_path(path), detail=str(exc)) from exc
 
     if not isinstance(data, dict):
-        raise SyncError("E07", path=display_path(path), kind=type(data).__name__)
+        raise SyncError(ERROR_JSON_ROOT_INVALID, path=display_path(path), kind=type(data).__name__)
 
-    return cast(JsonObject, data)
+    return cast("JsonObject", data)
 
 
 def dump_json(data: JsonObject) -> str:
+    """Serialize a JSON object with the project's indentation and newline."""
     return json.dumps(data, ensure_ascii=False, indent=4) + "\n"
 
 
 def write_text(path: Path, text: str) -> bool:
+    """Write UTF-8 text only when the file content differs."""
     try:
         if path.exists() and path.read_text(encoding="utf-8") == text:
             return False
@@ -529,22 +600,25 @@ def write_text(path: Path, text: str) -> bool:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8", newline="\n")
     except (OSError, UnicodeDecodeError) as exc:
-        raise SyncError("E03", action="gravar", path=display_path(path), detail=str(exc)) from exc
+        raise SyncError(ERROR_FILE_OPERATION, action="gravar", path=display_path(path), detail=str(exc)) from exc
 
     return True
 
 
 def digest(data: JsonObject) -> str:
+    """Return a stable SHA-256 digest for a JSON object."""
     text = json.dumps(data, ensure_ascii=False, sort_keys=True)
 
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def join(prefix: str, key: str) -> str:
+    """Join a nested JSON key to its dotted path prefix."""
     return f"{prefix}.{key}" if prefix else key
 
 
 def leaves(node: JsonObject, prefix: str = "") -> Iterator[tuple[str, JsonValue]]:
+    """Yield every non-object JSON value with its dotted key path."""
     for key, value in node.items():
         path = join(prefix, key)
 
@@ -555,6 +629,7 @@ def leaves(node: JsonObject, prefix: str = "") -> Iterator[tuple[str, JsonValue]
 
 
 def differing_paths(first: JsonObject, second: JsonObject) -> list[str]:
+    """List leaf paths whose values differ or exist in only one object."""
     left, right = dict(leaves(first)), dict(leaves(second))
     paths = [path for path in left if left[path] != right.get(path)]
 
@@ -562,6 +637,7 @@ def differing_paths(first: JsonObject, second: JsonObject) -> list[str]:
 
 
 def merge(base: JsonObject, override: JsonObject) -> JsonObject:
+    """Recursively apply override values over a base object."""
     result: JsonObject = {}
 
     for key, value in base.items():
@@ -572,6 +648,7 @@ def merge(base: JsonObject, override: JsonObject) -> JsonObject:
 
 
 def diff(actual: JsonObject, expected: JsonObject) -> JsonObject:
+    """Return only values that differ from the expected object."""
     result: JsonObject = {}
 
     for key, value in actual.items():
@@ -587,6 +664,7 @@ def diff(actual: JsonObject, expected: JsonObject) -> JsonObject:
 
 
 def remove_redundant(override: JsonObject, derived: JsonObject, prefix: str = "") -> list[str]:
+    """Remove overrides that already match derived values and return their paths."""
     removed: list[str] = []
 
     for key in list(override):
@@ -606,6 +684,7 @@ def remove_redundant(override: JsonObject, derived: JsonObject, prefix: str = ""
 
 
 def fill_missing(target: JsonObject, source: JsonObject, prefix: str = "") -> list[str]:
+    """Copy missing source keys into a target and mark untranslated strings."""
     added: list[str] = []
 
     for key, value in source.items():
@@ -624,6 +703,7 @@ def fill_missing(target: JsonObject, source: JsonObject, prefix: str = "") -> li
 
 
 def find_orphans(target: JsonObject, source: JsonObject, prefix: str = "") -> list[str]:
+    """Return target paths that no longer exist in the source object."""
     orphans: list[str] = []
 
     for key, value in target.items():
@@ -639,10 +719,12 @@ def find_orphans(target: JsonObject, source: JsonObject, prefix: str = "") -> li
 
 
 def todo_paths(data: JsonObject) -> list[str]:
+    """Return paths whose string values still carry the translation marker."""
     return [path for path, value in leaves(data) if isinstance(value, str) and value.startswith(TODO_MARKER)]
 
 
 def placeholder_problems(data: JsonObject, master: JsonObject) -> list[str]:
+    """Find translated strings with placeholders that differ from the master."""
     expected = {path: sorted(PLACEHOLDER.findall(value)) for path, value in leaves(master) if isinstance(value, str)}
     problems: list[str] = []
 
@@ -657,6 +739,7 @@ def placeholder_problems(data: JsonObject, master: JsonObject) -> list[str]:
 
 
 def build_schema(node: JsonValue) -> JsonObject:
+    """Build a JSON Schema fragment matching the supplied value's shape."""
     if isinstance(node, dict):
         return {
             "type": "object",
@@ -672,6 +755,8 @@ def build_schema(node: JsonValue) -> JsonObject:
 
 @dataclass
 class VariantReport:
+    """Summarize generated, rule-translated, overridden, and blocked keys."""
+
     variant: str
     base: str
     total: int
@@ -680,7 +765,31 @@ class VariantReport:
     blocked: bool = False
 
 
+@dataclass
+class _RunContext:
+    args: argparse.Namespace
+    directory: Path
+    overrides_dir: Path
+    lock: JsonObject
+    out: Console
+    bases: dict[str, JsonObject]
+
+
+@dataclass
+class _VariantState:
+    variant: str
+    base_name: str
+    base: JsonObject
+    derived: JsonObject
+    variant_path: Path
+    override_path: Path
+    label: Path
+    on_disk: JsonObject | None
+    override: JsonObject
+
+
 def parse_args() -> argparse.Namespace:
+    """Parse command-line options for locale synchronization."""
     parser = argparse.ArgumentParser(description="Sincroniza os arquivos de i18n.")
     parser.add_argument(
         "directory",
@@ -710,18 +819,9 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def run(args: argparse.Namespace, out: Console) -> int:
-    directory: Path = args.directory or Path(__file__).resolve().parent
-    overrides_dir = directory / "overrides"
-    lock_path = directory / "i18n.lock.json"
-
-    out.header(Msg.TITLE)
-    out.line(Msg.HEADER_DIR, path=directory)
-    out.line(Msg.HEADER_MASTER, name=MASTER)
-    out.section(Msg.SEC_BASES, master=MASTER)
-
+def _load_bases(directory: Path, out: Console) -> tuple[dict[str, JsonObject], int]:
     if not (directory / f"{MASTER}.json").exists():
-        raise SyncError("E01", path=display_path(directory / f"{MASTER}.json"), dir=directory)
+        raise SyncError(ERROR_MASTER_MISSING, path=display_path(directory / f"{MASTER}.json"), dir=directory)
 
     bases: dict[str, JsonObject] = {}
 
@@ -734,7 +834,7 @@ def run(args: argparse.Namespace, out: Console) -> int:
 
         out.warn(Msg.BASE_MISSING, name=name, dir=display_path(directory))
 
-        if dependents := [v for v, base in VARIANTS.items() if base == name]:
+        if dependents := [variant for variant, base in VARIANTS.items() if base == name]:
             out.note(Msg.BASE_MISSING_NOTE, level=0, variants=", ".join(dependents))
 
     master = bases[MASTER]
@@ -765,121 +865,155 @@ def run(args: argparse.Namespace, out: Console) -> int:
             )
             out.items(todos)
 
-    out.section(Msg.SEC_VARIANTS)
-    lock: JsonObject = load(lock_path) if lock_path.exists() else {}
+    return bases, pending
+
+
+def _validate_migration(context: _RunContext) -> None:
+    if not context.args.migrate:
+        return
+
+    existing = [str(display_path(context.overrides_dir / f"{variant}.json")) for variant in VARIANTS if (context.overrides_dir / f"{variant}.json").exists()]
+
+    if existing and not context.args.force:
+        raise SyncError(ERROR_OVERRIDE_EXISTS, paths=", ".join(existing))
+
+    missing = [f"{variant}.json" for variant in VARIANTS if not (context.directory / f"{variant}.json").exists()]
+
+    if missing:
+        raise SyncError(
+            ERROR_VARIANTS_MISSING,
+            variants=", ".join(missing),
+            path=context.directory,
+            overrides_dir=display_path(context.overrides_dir),
+        )
+
+
+def _prepare_variant(context: _RunContext, variant: str) -> _VariantState:
+    args = context.args
+    out = context.out
+    directory = context.directory
+    overrides_dir = context.overrides_dir
+    base_name = VARIANTS[variant]
+    base = context.bases[base_name]
+    derived = cast("JsonObject", Translator(RULES[variant]).derive(base))
+    variant_path = directory / f"{variant}.json"
+    override_path = overrides_dir / f"{variant}.json"
+    label = display_path(override_path)
+    on_disk = load(variant_path) if variant_path.exists() else None
 
     if args.migrate:
-        existing = [str(display_path(overrides_dir / f"{variant}.json")) for variant in VARIANTS if (overrides_dir / f"{variant}.json").exists()]
+        override = diff(on_disk or {}, derived)
+        write_text(override_path, dump_json(override))
+        out.status(
+            "migrated",
+            Msg.MIGRATED,
+            path=label,
+            count=len(dict(leaves(override))),
+            variant=variant,
+        )
+        out.note(Msg.MIGRATED_NOTE)
+    elif override_path.exists():
+        override = load(override_path)
+    elif on_disk is not None:
+        raise SyncError(ERROR_OVERRIDE_MISSING, variant=variant, override=label)
+    else:
+        override = {}
 
-        if existing and not args.force:
-            raise SyncError("E04", paths=", ".join(existing))
+    return _VariantState(variant, base_name, base, derived, variant_path, override_path, label, on_disk, override)
 
-        missing = [f"{variant}.json" for variant in VARIANTS if not (directory / f"{variant}.json").exists()]
 
-        if missing:
-            raise SyncError(
-                "E05",
-                variants=", ".join(missing),
-                path=directory,
-                overrides_dir=display_path(overrides_dir),
-            )
+def _process_variant(context: _RunContext, state: _VariantState) -> tuple[VariantReport, JsonObject]:
+    args = context.args
+    out = context.out
+    variant = state.variant
+    base_name = state.base_name
+    base = state.base
+    derived = state.derived
+    variant_path = state.variant_path
+    override_path = state.override_path
+    label = state.label
+    on_disk = state.on_disk
+    override = state.override
+    lock = context.lock
+    orphans = find_orphans(override, base)
 
+    if orphans:
+        out.warn(Msg.OVERRIDE_ORPHANS, path=label, count=len(orphans), base=base_name)
+        out.items(orphans, level=0)
+
+    redundant = remove_redundant(override if args.prune else deepcopy(override), derived)
+
+    if redundant and args.prune:
+        write_text(override_path, dump_json(override))
+        out.status("pruned", Msg.PRUNED, path=label, count=len(redundant))
+        out.items(redundant, level=2)
+    elif redundant:
+        out.status("tip", Msg.REDUNDANT, path=label, count=len(redundant))
+        out.items(redundant, level=2)
+
+    final = merge(derived, override)
+    overridden = {path for path, _ in leaves(override)} - set(orphans)
+    rule_paths = [path for (path, new), (_, old) in zip(leaves(derived), leaves(base), strict=True) if new != old and path not in overridden]
+    report = VariantReport(
+        variant,
+        base_name,
+        len(dict(leaves(final))),
+        len(rule_paths),
+        len(overridden),
+    )
+
+    if rule_paths:
+        out.ok(Msg.RULES_LIST, level=2, variant=variant, count=len(rule_paths))
+        out.items(rule_paths, level=2)
+
+    if on_disk is not None and variant in lock and not (args.migrate or args.force) and digest(on_disk) != lock[variant]:
+        report.blocked = True
+        edited = differing_paths(on_disk, final)
+        out.status("blocked", Msg.BLOCKED, level=0, variant=variant)
+        out.note(Msg.BLOCKED_DIFF, level=0, count=len(edited))
+        out.items(edited, level=0)
+        out.note(Msg.BLOCKED_KEEP, level=0, path=label)
+        out.note(Msg.BLOCKED_DROP, level=0)
+        return report, final
+
+    wrote = write_text(variant_path, dump_json(final))
+    lock[variant] = digest(final)
+
+    if on_disk is None:
+        out.changed(Msg.VARIANT_CREATED, variant=variant, total=report.total)
+    elif not wrote:
+        out.ok(Msg.VARIANT_UNCHANGED, variant=variant, total=report.total)
+    elif changed := differing_paths(on_disk, final):
+        out.changed(
+            Msg.VARIANT_UPDATED,
+            variant=variant,
+            changed=len(changed),
+            total=report.total,
+        )
+        out.items(changed, level=2)
+    else:
+        out.changed(Msg.VARIANT_REFORMATTED, variant=variant)
+
+    return report, final
+
+
+def _process_variants(context: _RunContext) -> tuple[list[VariantReport], dict[str, JsonObject]]:
     reports: list[VariantReport] = []
     outputs: dict[str, JsonObject] = {}
 
     for variant, base_name in VARIANTS.items():
-        if base_name not in bases:
-            out.warn(Msg.VARIANT_BASE_MISSING, variant=variant, base=base_name)
+        if base_name not in context.bases:
+            context.out.warn(Msg.VARIANT_BASE_MISSING, variant=variant, base=base_name)
             continue
 
-        base = bases[base_name]
-        derived = cast(JsonObject, Translator(RULES[variant]).derive(base))
-        variant_path = directory / f"{variant}.json"
-        override_path = overrides_dir / f"{variant}.json"
-        label = display_path(override_path)
-        on_disk = load(variant_path) if variant_path.exists() else None
-
-        if args.migrate:
-            override = diff(on_disk or {}, derived)
-            write_text(override_path, dump_json(override))
-            out.status(
-                "migrated",
-                Msg.MIGRATED,
-                path=label,
-                count=len(dict(leaves(override))),
-                variant=variant,
-            )
-            out.note(Msg.MIGRATED_NOTE)
-        elif override_path.exists():
-            override = load(override_path)
-        elif on_disk is not None:
-            raise SyncError("E06", variant=variant, override=label)
-        else:
-            override = {}
-
-        if orphans := find_orphans(override, base):
-            out.warn(Msg.OVERRIDE_ORPHANS, path=label, count=len(orphans), base=base_name)
-            out.items(orphans, level=0)
-
-        redundant = remove_redundant(override if args.prune else deepcopy(override), derived)
-
-        if redundant and args.prune:
-            write_text(override_path, dump_json(override))
-            out.status("pruned", Msg.PRUNED, path=label, count=len(redundant))
-            out.items(redundant, level=2)
-        elif redundant:
-            out.status("tip", Msg.REDUNDANT, path=label, count=len(redundant))
-            out.items(redundant, level=2)
-
-        final = merge(derived, override)
-        outputs[variant] = final
-        overridden = {path for path, _ in leaves(override)} - set(orphans)
-        rule_paths = [path for (path, new), (_, old) in zip(leaves(derived), leaves(base), strict=True) if new != old and path not in overridden]
-        report = VariantReport(
-            variant,
-            base_name,
-            len(dict(leaves(final))),
-            len(rule_paths),
-            len(overridden),
-        )
+        report, final = _process_variant(context, _prepare_variant(context, variant))
         reports.append(report)
+        outputs[variant] = final
 
-        if rule_paths:
-            out.ok(Msg.RULES_LIST, level=2, variant=variant, count=len(rule_paths))
-            out.items(rule_paths, level=2)
+    return reports, outputs
 
-        if on_disk is not None and variant in lock and not (args.migrate or args.force) and digest(on_disk) != lock[variant]:
-            report.blocked = True
-            edited = differing_paths(on_disk, final)
-            out.status("blocked", Msg.BLOCKED, level=0, variant=variant)
-            out.note(Msg.BLOCKED_DIFF, level=0, count=len(edited))
-            out.items(edited, level=0)
-            out.note(Msg.BLOCKED_KEEP, level=0, path=label)
-            out.note(Msg.BLOCKED_DROP, level=0)
-            continue
 
-        wrote = write_text(variant_path, dump_json(final))
-        lock[variant] = digest(final)
-
-        if on_disk is None:
-            out.changed(Msg.VARIANT_CREATED, variant=variant, total=report.total)
-        elif not wrote:
-            out.ok(Msg.VARIANT_UNCHANGED, variant=variant, total=report.total)
-        elif changed := differing_paths(on_disk, final):
-            out.changed(
-                Msg.VARIANT_UPDATED,
-                variant=variant,
-                changed=len(changed),
-                total=report.total,
-            )
-            out.items(changed, level=2)
-        else:
-            out.changed(Msg.VARIANT_REFORMATTED, variant=variant)
-
-    write_text(lock_path, dump_json(dict(sorted(lock.items()))))
-
-    out.section(Msg.SEC_ORPHANS)
-
+def _report_orphans(bases: dict[str, JsonObject], master: JsonObject, out: Console) -> None:
     for name, data in bases.items():
         if name == MASTER:
             continue
@@ -890,7 +1024,13 @@ def run(args: argparse.Namespace, out: Console) -> int:
         else:
             out.ok(Msg.ORPHANS_OK, name=name)
 
-    out.section(Msg.SEC_PLACEHOLDERS)
+
+def _report_placeholders(
+    bases: dict[str, JsonObject],
+    outputs: dict[str, JsonObject],
+    master: JsonObject,
+    out: Console,
+) -> None:
     every_locale = bases | outputs
     placeholders_ok = True
 
@@ -905,7 +1045,8 @@ def run(args: argparse.Namespace, out: Console) -> int:
     else:
         out.note(Msg.PLACEHOLDERS_NOTE, level=0)
 
-    out.section(Msg.SEC_ARTIFACTS)
+
+def _write_artifacts(directory: Path, master: JsonObject, out: Console) -> None:
     schema: JsonObject = {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "i18n schema (gerado automaticamente a partir de pt-BR.json; todas as chaves são opcionais)",
@@ -930,6 +1071,49 @@ def run(args: argparse.Namespace, out: Console) -> int:
             path=display_path(path),
         )
 
+
+def _format_translations(directory: Path, out: Console) -> None:
+    project_root = Path(__file__).resolve().parents[3]
+    node = shutil.which("node")
+
+    if node is None:
+        raise SyncError(ERROR_NODE_MISSING)
+
+    files = [directory / f"{name}.json" for name in (*BASES, *VARIANTS) if (directory / f"{name}.json").exists()]
+    declaration = directory / f"{MASTER}.d.ts"
+    if declaration.exists():
+        files.append(declaration)
+
+    if not files:
+        return
+
+    prettier = project_root / "node_modules" / "prettier" / "bin" / "prettier.cjs"
+    # The formatter is fixed; locale paths are separate argv values and never pass through a shell.
+    result = subprocess.run(  # noqa: S603
+        [
+            node,
+            str(prettier),
+            "--config",
+            str(project_root / ".prettierrc.json"),
+            "--write",
+            *[str(path.resolve()) for path in files],
+        ],
+        cwd=project_root,
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    for line in result.stdout.splitlines():
+        out.ok(line)
+
+
+def _summarize(
+    reports: list[VariantReport],
+    pending: int,
+    timings: list[tuple[str, float]],
+    total_started: float,
+    out: Console,
+) -> int:
     out.section(Msg.SEC_SUMMARY)
 
     for report in reports:
@@ -957,19 +1141,77 @@ def run(args: argparse.Namespace, out: Console) -> int:
         )
         if count
     ]
+    out.line(Msg.TIMING_HEADER)
+
+    for label, seconds in timings:
+        out.line(Msg.TIMING_LINE, label=label, seconds=seconds)
+
+    out.line(Msg.TIMING_TOTAL, seconds=time.perf_counter() - total_started)
     out.final(Msg.FINAL_ISSUES.format(issues=", ".join(issues)) if issues else Msg.FINAL_CLEAN)
+
+    return blocked
+
+
+def run(args: argparse.Namespace, out: Console) -> int:
+    """Synchronize locale bases, variants, and generated artifacts."""
+    total_started = time.perf_counter()
+    directory: Path = args.directory or Path(__file__).resolve().parent
+    overrides_dir = directory / "overrides"
+    lock_path = directory / "i18n.lock.json"
+    timings: list[tuple[str, float]] = []
+
+    out.header(Msg.TITLE)
+    out.line(Msg.HEADER_DIR, path=directory)
+    out.line(Msg.HEADER_MASTER, name=MASTER)
+    out.section(Msg.SEC_BASES, master=MASTER)
+    phase_started = time.perf_counter()
+    bases, pending = _load_bases(directory, out)
+    timings.append((out.plain_line(Msg.SEC_BASES, master=MASTER), time.perf_counter() - phase_started))
+    master = bases[MASTER]
+
+    out.section(Msg.SEC_VARIANTS)
+    phase_started = time.perf_counter()
+    lock: JsonObject = load(lock_path) if lock_path.exists() else {}
+    context = _RunContext(args, directory, overrides_dir, lock, out, bases)
+    _validate_migration(context)
+    reports, outputs = _process_variants(context)
+    write_text(lock_path, dump_json(dict(sorted(lock.items()))))
+    timings.append((out.plain_line(Msg.SEC_VARIANTS), time.perf_counter() - phase_started))
+
+    out.section(Msg.SEC_ORPHANS)
+    phase_started = time.perf_counter()
+    _report_orphans(bases, master, out)
+    timings.append((out.plain_line(Msg.SEC_ORPHANS), time.perf_counter() - phase_started))
+
+    out.section(Msg.SEC_PLACEHOLDERS)
+    phase_started = time.perf_counter()
+    _report_placeholders(bases, outputs, master, out)
+    timings.append((out.plain_line(Msg.SEC_PLACEHOLDERS), time.perf_counter() - phase_started))
+
+    out.section(Msg.SEC_ARTIFACTS)
+    phase_started = time.perf_counter()
+    _write_artifacts(directory, master, out)
+    timings.append((out.plain_line(Msg.SEC_ARTIFACTS), time.perf_counter() - phase_started))
+
+    out.section(Msg.SEC_FORMAT)
+    phase_started = time.perf_counter()
+    _format_translations(directory, out)
+    timings.append((out.plain_line(Msg.SEC_FORMAT), time.perf_counter() - phase_started))
+    blocked = _summarize(reports, pending, timings, total_started, out)
 
     return 1 if blocked else 0
 
 
 def main() -> int:
-    if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(errors="replace")  # type: ignore
+    """Run the command-line interface and return its process status."""
+    stdout = _stdout()
+    if isinstance(stdout, io.TextIOWrapper):
+        cast("io.TextIOWrapper[io.BufferedWriter]", stdout).reconfigure(errors="replace")
 
     args = parse_args()
     out = Console(
-        0 if args.quiet else 2 if args.verbose else 1,
-        0 if args.nosleep or not sys.stdout.isatty() else PAUSE_SECONDS,  # type: ignore
+        0 if args.quiet else VERBOSE_LEVEL if args.verbose else 1,
+        0 if args.nosleep or not stdout.isatty() else PAUSE_SECONDS,
         color=not args.no_color,
     )
     script = Path(sys.argv[0]).name
@@ -977,7 +1219,7 @@ def main() -> int:
     try:
         return run(args, out)
     except SyncError as error:
-        print()
+        _write_stdout()
         out.error(error, script)
 
         if args.debug:
@@ -985,14 +1227,14 @@ def main() -> int:
 
         return 1
     except KeyboardInterrupt:
-        print()
+        _write_stdout()
         out.status("interrupted", Msg.INTERRUPTED, level=0)
         return 130
     except Exception as exc:
         if args.debug:
             raise
 
-        print()
+        _write_stdout()
         out.error(SyncError("E99", kind=type(exc).__name__, detail=str(exc)), script)
         return 1
 

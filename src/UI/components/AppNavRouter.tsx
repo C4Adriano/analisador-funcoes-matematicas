@@ -19,7 +19,7 @@ export function AppNavRouter(): JSX.Element {
             if (!(event instanceof CustomEvent)) return
 
             const detail: unknown = event.detail
-            if (typeof detail !== "object" || detail === null || !("route" in detail)) return
+            if (typeof detail !== "object" || detail == null || !("route" in detail)) return
 
             const route: unknown = detail.route
             if (!isText(route)) return

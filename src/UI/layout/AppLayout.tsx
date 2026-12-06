@@ -43,7 +43,7 @@ export function AppLayout(): JSX.Element {
         document.documentElement.style.colorScheme = theme
 
         const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-        if (themeColor === null) throw new Error('Missing the "theme-color" meta element.')
+        if (themeColor == null) throw new Error('Missing the "theme-color" meta element.')
 
         themeColor.content = theme === "dark" ? "#000000" : "#ffffff"
     }, [theme])

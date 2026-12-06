@@ -1,9 +1,9 @@
 import { isInInterval, isNumber } from "../Base/checks.js"
 import { Config, type ConfigKey, DEFAULT_CONFIG } from "../Base/config.js"
 import { INPUT_FAILED } from "../Base/consts.js"
-import { ensureReal, toPlaces, toPrecision } from "../Base/quantity.js"
+import { toPlaces, toPrecision } from "../Base/quantity.js"
 import { tr } from "../Lang/i18n.js"
-import { configItem, decimalOptions, uppercase } from "../Lang/writing.js"
+import { configItem, decimal, uppercase } from "../Lang/writing.js"
 import { resolveUnknown } from "../Math/algebra.js"
 import { settleCoef } from "../Math/math.js"
 import { State } from "../Math/state.js"
@@ -12,7 +12,7 @@ import { banner } from "../UI/banner.js"
 import { isValidCommand } from "../UI/commands.js"
 import { confirmLanguageChange, isActionConfirmed, notify } from "../UI/display.js"
 import { redirect } from "../UI/io.js"
-import { inputCommands, rangeOptions } from "../UI/ui.js"
+import { inputCommands, range } from "../UI/ui.js"
 import { resolveAffine, resolveConstant, resolveCosine, resolveExponential, resolveLogarithmic, resolveQuadratic, resolveSine, resolveTangent } from "./analyze.js"
 
 await notify(banner("version", "\n"), { type: "console" })
@@ -138,7 +138,7 @@ const settingsPageActions: Record<number, Record<number, () => Promise<void>>> =
                     displayLocale = Config.language.replace(/-\w+$/v, m => uppercase(m)),
                     languageNames = new Intl.DisplayNames([displayLocale], { type: "language" }),
                     optionLines = LANGUAGES.map((lang, index) => `${index + 1} = ${languageNames.of(lang)}`),
-                    question = await rangeOptions(`${configItem(tr("main.whatLanguage"), "language")}<br>${optionLines.join("<br>")}`, { explanation: tr("main.noteLanguage"), min: 1, max: 6 }),
+                    question = await range(`${configItem(tr("main.whatLanguage"), "language")}<br>${optionLines.join("<br>")}`, { explanation: tr("main.noteLanguage"), min: 1, max: 6 }),
                     language: Language = LANGUAGES.at(question - 1) ?? "pt-br"
 
                 if (Config.language === language) await notify(tr("commands.languageAlready"), { type: "warning" })
@@ -157,11 +157,11 @@ const settingsPageActions: Record<number, Record<number, () => Promise<void>>> =
             4: async () => {
                 const cases: TextCase[] = ["capitalized", "uppercase", "lowercase", "default"],
                     message = [tr("main.textCaseCapitalized"), tr("main.textCaseUppercase"), tr("main.textCaseLowercase"), tr("main.textCaseNormal")].map((label, index) => `${index + 1} = ${label}`).join("<br>"),
-                    choice = await rangeOptions(`${configItem(tr("main.changeTextCase"), "textCase")}<br>${message}`, { explanation: tr("main.noteTextCase"), min: 1, max: 4 })
+                    choice = await range(`${configItem(tr("main.changeTextCase"), "textCase")}<br>${message}`, { explanation: tr("main.noteTextCase"), min: 1, max: 4 })
                 Config.textCase = cases.at(choice - 1) ?? "default"
             },
             5: async () => {
-                Config.decimalSeparator = (await isActionConfirmed(configItem(tr("main.changeDecimalSeparator"), "decimalSeparator"), { explanation: `${tr("main.noteDecimalSeparator")}${decimalOptions(123.456)}${tr("main.noteDecimalSeparator2")}` })) ? "comma" : "dot"
+                Config.decimalSeparator = (await isActionConfirmed(configItem(tr("main.changeDecimalSeparator"), "decimalSeparator"), { explanation: `${tr("main.noteDecimalSeparator")}${decimal(123.456)}${tr("main.noteDecimalSeparator2")}` })) ? "comma" : "dot"
             },
         },
         2: {
@@ -186,19 +186,19 @@ const settingsPageActions: Record<number, Record<number, () => Promise<void>>> =
         },
         3: {
             1: async () => {
-                Config.decimalPlaces = toPlaces(await rangeOptions(configItem(tr("main.howManyDecimalPlaces"), "decimalPlaces"), { explanation: tr("main.noteDecimalPlaces"), min: 3, max: 10 })) ?? Config.decimalPlaces
+                Config.decimalPlaces = toPlaces(await range(configItem(tr("main.howManyDecimalPlaces"), "decimalPlaces"), { explanation: tr("main.noteDecimalPlaces"), min: 3, max: 10 })) ?? Config.decimalPlaces
                 State.current.a = settleCoef(State.current.a)
                 State.current.b = settleCoef(State.current.b)
                 State.current.c = settleCoef(State.current.c)
             },
             2: async () => {
-                Config.logPrecision = toPrecision(await rangeOptions(configItem(tr("main.whatLogPrecision"), "logPrecision"), { explanation: tr("main.noteLogPrecision"), min: 1e-12, max: 1e-6, places: 20 })) ?? Config.logPrecision
+                Config.logPrecision = toPrecision(await range(configItem(tr("main.whatLogPrecision"), "logPrecision"), { explanation: tr("main.noteLogPrecision"), min: 1e-12, max: 1e-6, places: 20 })) ?? Config.logPrecision
             },
             3: async () => {
-                Config.divPrecision = toPrecision(await rangeOptions(configItem(tr("main.whatDivisionPrecision"), "divPrecision"), { explanation: tr("main.noteDivisionPrecision"), min: 1e-12, max: 1e-6, places: 20 })) ?? Config.divPrecision
+                Config.divPrecision = toPrecision(await range(configItem(tr("main.whatDivisionPrecision"), "divPrecision"), { explanation: tr("main.noteDivisionPrecision"), min: 1e-12, max: 1e-6, places: 20 })) ?? Config.divPrecision
             },
             4: async () => {
-                Config.iterationLimit = await rangeOptions(configItem(tr("main.whatIterationLimit"), "iterationLimit"), { explanation: tr("main.noteIterationLimit"), min: 100, max: 10_000, places: 0 })
+                Config.iterationLimit = await range(configItem(tr("main.whatIterationLimit"), "iterationLimit"), { explanation: tr("main.noteIterationLimit"), min: 100, max: 10_000, places: 0 })
             },
             5: async () => {
                 Config.angleUnit = (await isActionConfirmed(configItem(tr("main.changeDegrees"), "angleUnit"), { explanation: tr("main.noteDegrees") })) ? "deg" : "rad"
@@ -217,8 +217,8 @@ async function runHistoryMenu(): Promise<void> {
         return
     }
 
-    const message = `<h3> ${tr("main.history")} </h3>${tr("main.whatWant")}<br>${filtered.map((stored, index) => `${index + 1} ⇒ <var>a</var> = ${decimalOptions(stored.a)}; <var>b</var> = ${decimalOptions(stored.b)}; <var>c</var> = ${decimalOptions(stored.c)}`).join("<br>")}`,
-        answer = await rangeOptions(message, { max: ensureReal(filtered.length) }),
+    const message = `<h3> ${tr("main.history")} </h3>${tr("main.whatWant")}<br>${filtered.map((stored, index) => `${index + 1} ⇒ <var>a</var> = ${decimal(stored.a)}; <var>b</var> = ${decimal(stored.b)}; <var>c</var> = ${decimal(stored.c)}`).join("<br>")}`,
+        answer = await range(message, { max: filtered.length }),
         stored = answer === 0 ? null : filtered.at(answer - 1)
 
     if (stored == null) return
@@ -264,7 +264,7 @@ async function runSettingsMenu(): Promise<void> {
 
         const start = 6 * (page - 1)
 
-        choice = await rangeOptions(
+        choice = await range(
             [
                 `=== ${tr("main.settings")} ===<br>${tr("commands.page")}${page}/${total}<br>${tr("main.settingsNote")}`,
                 ...configOptions.slice(start, start + 6).map((option, index) => `<br>${index + 1} = ${option}`),
@@ -342,7 +342,7 @@ do {
         else if (menuKey === 6) await runHistoryMenu()
         else if (menuKey === 7) await runSettingsMenu()
         else if (menuKey === 8) {
-            await notify(`${tr("main.values")}<br>"a" = ${decimalOptions(State.current.a)}<br>"b" = ${decimalOptions(State.current.b)}<br>"c" = ${decimalOptions(State.current.c)}<br>`)
+            await notify(`${tr("main.values")}<br>"a" = ${decimal(State.current.a)}<br>"b" = ${decimal(State.current.b)}<br>"c" = ${decimal(State.current.c)}<br>`)
             State.loop = "on"
         } else if (menuKey === 9) {
             State.loop = "on"

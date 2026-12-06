@@ -1,1 +1,14 @@
-{ "arrowParens": "avoid", "bracketSameLine": true, "objectWrap": "collapse", "printWidth": 300, "semi": false, "tabWidth": 4 }
+{
+    "arrowParens": "avoid",
+    "bracketSameLine": true,
+    "dataTypeCase": "lower",
+    "expressionWidth": 80,
+    "functionCase": "lower",
+    "identifierCase": "preserve",
+    "indentStyle": "standard",
+    "keywordCase": "upper",
+    "language": "postgresql",
+    "objectWrap": "collapse",
+    "plugins": ["prettier-plugin-sql"],
+    "semi": false
+}

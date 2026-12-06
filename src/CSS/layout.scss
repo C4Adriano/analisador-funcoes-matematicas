@@ -52,7 +52,7 @@ nav span {
         color var(--global-speed);
 }
 
-@media (max-width: 700px) {
+@media (width <= 700px) {
     #accessibility-controls {
         position: static;
         display: flex;

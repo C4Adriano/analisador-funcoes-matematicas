@@ -34,12 +34,12 @@
     code {
         padding: 0.1rem 0.3rem;
         border-radius: 0.25rem;
-        background: rgba(127, 127, 127, 0.2);
+        background: rgb(127 127 127 / 20%);
     }
 
     kbd {
         padding: 0.05rem 0.35rem;
-        border: 1px solid currentColor;
+        border: 1px solid currentcolor;
         border-radius: 0.25rem;
         font-size: 0.85em;
     }

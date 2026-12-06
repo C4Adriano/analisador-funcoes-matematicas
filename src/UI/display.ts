@@ -3,7 +3,7 @@ import { Config } from "../Base/config.js"
 import { INPUT_FAILED } from "../Base/consts.js"
 import { round } from "../Base/numeric.js"
 import { changeLanguage, tr } from "../Lang/i18n.js"
-import { decimalOptions, formatMessage } from "../Lang/writing.js"
+import { decimal, formatMessage } from "../Lang/writing.js"
 import { showAlert, showConfirm, showPrompt } from "./io.js"
 
 function withHeading(message: string, type: MessageType): string {
@@ -32,7 +32,7 @@ export async function readText(message: string, { explanation = "", placeholder 
 }
 
 export async function isInputAccepted(text: string, type: NonNullable<InputOptions["type"]> = "string"): Promise<boolean> {
-    const value = type === "number" ? decimalOptions(text, { type: "number" }) : text
+    const value = type === "number" ? decimal(text, { type: "number" }) : text
 
     if (type === "number" && !isNumber(Number(value))) return false
     return Config.inputConfirm === "on" ? isActionConfirmed(tr("ui.inputConfirm", { input: value }), { explanation: tr("ui.inputConfirmNote"), type: "warning" }) : true
@@ -48,7 +48,7 @@ export async function input(message = "", { explanation = "", type = "string", p
         if (text === "" || !(await isInputAccepted(text, type))) continue
         if (type === "string") return text
 
-        const value: number | null = round(Number(decimalOptions(text, { type: "number" })), places)
+        const value: number | null = round(Number(decimal(text, { type: "number" })), places)
         if (isNumber(value)) return value
     } while (limit++ < Config.iterationLimit)
 

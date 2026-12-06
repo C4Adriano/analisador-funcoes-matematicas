@@ -26,12 +26,12 @@ export function Login(): JSX.Element {
         setBusy(false)
 
         if (!result.ok) setMessage(`${tr("auth.failed")} ${result.error.message}`)
-        else if (mode === "signUp" && result.value === null) setMessage(tr("auth.confirmEmail"))
+        else if (mode === "signUp" && result.value == null) setMessage(tr("auth.confirmEmail"))
     }
 
     if (!ready) return <section />
 
-    if (session !== null)
+    if (session != null)
         return (
             <section>
                 <p>
@@ -97,7 +97,7 @@ export function Login(): JSX.Element {
                 type="button">
                 {tr(mode === "signIn" ? "auth.toSignUp" : "auth.toSignIn")}
             </button>
-            {message !== null && <p role="alert">{message}</p>}
+            {message != null && <p role="alert">{message}</p>}
         </section>
     )
 }
