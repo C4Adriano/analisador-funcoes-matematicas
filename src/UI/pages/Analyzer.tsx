@@ -14,10 +14,7 @@ export function Analyzer(): JSX.Element {
         }
 
         isLoaded = true
-        const script = document.createElement("script")
-        script.type = "module"
-        script.src = new URL("../../Core/main.js", import.meta.url).href
-        document.head.appendChild(script)
+        void import("../../Core/main.js")
 
         return (): void => {
             isRemounting = true
