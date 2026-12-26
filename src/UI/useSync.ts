@@ -1,10 +1,10 @@
 import { useEffect } from "react"
 
-import { Config, DEFAULT_CONFIG } from "../Base/config.js"
-import { emitChange } from "../Base/events.js"
-import { State } from "../Math/state.js"
-import { report } from "./guard.js"
-import { useSession } from "./useSession.js"
+import { Config, DEFAULT_CONFIG } from "../Base/config.ts"
+import { emitChange } from "../Base/events.ts"
+import { State } from "../Math/state.ts"
+import { report } from "./guard.ts"
+import { useSession } from "./useSession.ts"
 
 export function useSync(): void {
     const { session, ready } = useSession(),

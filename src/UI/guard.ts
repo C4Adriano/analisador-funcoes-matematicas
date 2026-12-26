@@ -1,4 +1,4 @@
-import { type Severity, showLog } from "./io.js"
+import { type Severity, showLog } from "./io.ts"
 
 export type Check = readonly [passed: boolean, message: string, severity?: Severity]
 

@@ -1,27 +1,29 @@
-import type { Session } from "@supabase/supabase-js"
 import { type ChangeEvent, type JSX, type SubmitEvent, useState } from "react"
 
 import { signIn, signOut, signUp } from "../../Data/auth.js"
 import { tr } from "../../Lang/i18n.js"
+import { useLanguage } from "../useLanguage.js"
 import { useSession } from "../useSession.js"
 
 type Mode = "signIn" | "signUp"
 
 export function Login(): JSX.Element {
+    useLanguage()
+
     const { session, ready } = useSession(),
         [mode, setMode] = useState<Mode>("signIn"),
-        [email, setEmail] = useState<string>(""),
-        [password, setPassword] = useState<string>(""),
-        [name, setName] = useState<string>(""),
+        [email, setEmail] = useState(""),
+        [password, setPassword] = useState(""),
+        [name, setName] = useState(""),
         [message, setMessage] = useState<string | null>(null),
-        [busy, setBusy] = useState<boolean>(false)
+        [busy, setBusy] = useState(false)
 
     async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
         event.preventDefault()
         setBusy(true)
         setMessage(null)
 
-        const result: Result<Session | null> = mode === "signIn" ? await signIn({ email, password }) : await signUp({ email, password, name })
+        const result = mode === "signIn" ? await signIn({ email, password }) : await signUp({ email, password, name })
 
         setBusy(false)
 
@@ -29,22 +31,23 @@ export function Login(): JSX.Element {
         else if (mode === "signUp" && result.value == null) setMessage(tr("auth.confirmEmail"))
     }
 
-    if (!ready) return <section />
+    if (!ready) return <section aria-busy="true" className="card" />
 
     if (session != null)
         return (
-            <section>
+            <section className="card centered">
                 <p>
                     {tr("auth.loggedAs")} <strong>{session.user.email}</strong>
                 </p>
-                <button onClick={(): void => void signOut()} type="button">
+                <button className="button-secondary" onClick={(): void => void signOut()} type="button">
                     {tr("auth.signOut")}
                 </button>
             </section>
         )
 
     return (
-        <section>
+        <section className="card">
+            <h2>{tr(mode === "signIn" ? "auth.signIn" : "auth.signUp")}</h2>
             <form onSubmit={(event: SubmitEvent<HTMLFormElement>): void => void submit(event)}>
                 {mode === "signUp" && (
                     <label>
@@ -90,6 +93,7 @@ export function Login(): JSX.Element {
                 </button>
             </form>
             <button
+                className="button-secondary"
                 onClick={(): void => {
                     setMode(mode === "signIn" ? "signUp" : "signIn")
                     setMessage(null)
@@ -97,7 +101,11 @@ export function Login(): JSX.Element {
                 type="button">
                 {tr(mode === "signIn" ? "auth.toSignUp" : "auth.toSignIn")}
             </button>
-            {message != null && <p role="alert">{message}</p>}
+            {message != null && (
+                <p className="message" role="alert">
+                    {message}
+                </p>
+            )}
         </section>
     )
 }

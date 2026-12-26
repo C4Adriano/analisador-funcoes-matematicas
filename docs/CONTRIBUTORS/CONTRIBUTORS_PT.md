@@ -4,8 +4,6 @@
 
 ## Contribuidores _(Contributors)_
 
-<sub>Todos os direitos reservados © Adriano Lima 2025–presente</sub>
-
 </div>
 
 ---
@@ -27,6 +25,14 @@ Obrigado a todos que contribuíram com este projeto.
 | ChatGPT        | Assistente de **IA**          | [chatgpt.com](https://chatgpt.com)                   |
 | Claude         | Assistente de **IA**          | [claude.ai](https://claude.ai)                       |
 | GitHub Copilot | Assistente de **IA**          | [copilot.github.com](https://copilot.github.com)     |
+
+---
+
+<div align="center">
+
+<sub>© 2025–2026 Adriano Lima. Todos os direitos reservados.</sub>
+
+</div>
 
 ---
 

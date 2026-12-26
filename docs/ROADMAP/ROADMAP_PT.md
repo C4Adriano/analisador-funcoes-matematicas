@@ -4,8 +4,6 @@
 
 ## Próximas Atualizações _(Roadmap)_
 
-<sub>Todos os direitos reservados © Adriano Lima 2025–presente</sub>
-
 </div>
 
 ---
@@ -36,6 +34,14 @@ O status de cada item é atualizado conforme o desenvolvimento avança.
 - [x] Sistema de configurações
 - [x] Tradução completa para inglês _(EN)_
 - [x] Traduções em _Espanhol_ e outros idiomas
+
+---
+
+<div align="center">
+
+<sub>© 2025–2026 Adriano Lima. Todos os direitos reservados.</sub>
+
+</div>
 
 ---
 

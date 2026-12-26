@@ -6,13 +6,19 @@
 
 ## Registro de Alterações / Changelog
 
-<sub>Todos os direitos reservados / All rights reserved © Adriano Lima 2025–presente / present</sub>
-
 </div>
 
 ---
 
 🌐 [Voltar à Documentação / Back to Documentation](/README.md) | 🇧🇷 [Português][PT] | 🇺🇸 [English][EN]
+
+---
+
+<div align="center">
+
+<sub>© 2025–2026 Adriano Lima. Todos os direitos reservados / All rights reserved.</sub>
+
+</div>
 
 ---
 

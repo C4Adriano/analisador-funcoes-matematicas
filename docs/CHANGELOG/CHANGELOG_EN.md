@@ -4,8 +4,6 @@
 
 ## Changelog
 
-<sub>All rights reserved © Adriano Lima 2025–present</sub>
-
 </div>
 
 ---
@@ -120,6 +118,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **Constant, Affine, and Quadratic Functions**.
+
+---
+
+<div align="center">
+
+<sub>© 2025–2026 Adriano Lima. All rights reserved.</sub>
+
+</div>
 
 ---
 

@@ -1,20 +1,39 @@
-.theme-button,
-.font-button {
-    padding: var(--global-space-xs) var(--global-space-sm);
-    border-radius: var(--global-radius-sm);
-    background-color: var(--nav-bg);
-    color: var(--nav-link-color);
-    cursor: pointer;
-    text-decoration: none;
-    transition:
-        background-color var(--global-speed),
-        color var(--global-speed);
+.card {
+    display: grid;
+    gap: var(--global-space-md);
+    max-width: var(--content-width);
+    margin-inline: auto;
+    padding: var(--global-space-xl) var(--global-space-lg);
+    border: 1px solid var(--global-border-color);
+    border-radius: var(--global-radius-lg);
+    background-color: var(--surface-color);
 }
 
-.theme-button:hover,
-.font-button:hover {
-    background-color: var(--nav-link-hover-bg);
-    color: var(--nav-link-hover-color);
+.centered {
+    justify-items: center;
+    text-align: center;
+}
+
+.muted {
+    color: var(--muted-color);
+    font-size: var(--font-sm);
+}
+
+dl {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: var(--global-space-xs) var(--global-space-md);
+    margin: 0;
+    text-align: left;
+}
+
+dt {
+    font-weight: 700;
+}
+
+dd {
+    margin: 0;
+    overflow-wrap: anywhere;
 }
 
 form {
@@ -22,39 +41,84 @@ form {
     gap: var(--global-space-md);
 }
 
-form label {
+label {
     display: grid;
     gap: var(--global-space-xs);
     font-weight: 600;
 }
 
 input,
-button {
-    width: 100%;
-    padding: var(--global-space-sm);
+button,
+.button-link {
+    padding: var(--global-space-sm) var(--global-space-md);
     border: 1px solid var(--global-border-color);
     border-radius: var(--global-radius-sm);
-    background-color: var(--bg-color);
 }
 
-button {
-    border: 0;
-    background: linear-gradient(90deg, var(--accent-color), var(--accent-strong));
-    color: #fff;
+input {
+    width: 100%;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+}
+
+input:hover {
+    border-color: var(--accent-color);
+}
+
+button,
+.button-link {
+    border-color: transparent;
+    background-color: var(--accent-color);
+    color: var(--accent-text);
     cursor: pointer;
     font-weight: 700;
+    text-decoration: none;
+    transition:
+        background-color var(--global-speed),
+        border-color var(--global-speed);
 }
 
-button:hover {
-    filter: brightness(1.05);
+button:hover,
+.button-link:hover {
+    background-color: var(--accent-strong);
+    color: var(--accent-text);
 }
 
-#io-actions {
-    display: flex;
-    gap: var(--global-space-sm);
+button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
 }
 
-#io-actions button {
-    width: auto;
-    flex: 1;
+.button-secondary,
+.theme-button,
+.font-button {
+    border-color: var(--global-border-color);
+    background-color: var(--surface-color);
+    color: var(--text-color);
+}
+
+.button-secondary:hover,
+.theme-button:hover,
+.font-button:hover {
+    border-color: var(--accent-color);
+    background-color: var(--accent-soft);
+    color: var(--accent-strong);
+}
+
+.font-button {
+    min-width: 2.25rem;
+    padding: var(--global-space-xs);
+}
+
+.font-button[aria-pressed="true"] {
+    border-color: var(--accent-color);
+    background-color: var(--accent-soft);
+    color: var(--accent-strong);
+}
+
+.message {
+    padding: var(--global-space-sm) var(--global-space-md);
+    border-left: 4px solid var(--info-color);
+    border-radius: var(--global-radius-sm);
+    background-color: var(--accent-soft);
 }

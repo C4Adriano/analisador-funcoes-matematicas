@@ -4,8 +4,6 @@
 
 ## Roadmap
 
-<sub>All rights reserved © Adriano Lima 2025–present</sub>
-
 </div>
 
 ---
@@ -36,6 +34,14 @@ The status of each item is updated as development progresses.
 - [x] Settings system
 - [x] Translations into _Spanish_ and other languages
 - [x] `/` commands for quick menu access
+
+---
+
+<div align="center">
+
+<sub>© 2025–2026 Adriano Lima. All rights reserved.</sub>
+
+</div>
 
 ---
 

@@ -4,8 +4,6 @@
 
 ## LEIA-ME _(README)_
 
-<sub>Todos os direitos reservados © Adriano Lima 2025–presente</sub>
-
 </div>
 
 ---
@@ -38,23 +36,6 @@ Desenvolvida principalmente em **_JavaScript_** puro, com módulos curtos e simp
 Acesse: [![GitHub Pages](https://img.shields.io/badge/Access%20here-GitHub%20Pages-blue)](https://c4adriano.github.io/analisador-funcoes-matematicas/)
 
 ### [Estrutura do código](https://github.com/C4Adriano/analisador-funcoes-matematicas/tree/main/src)
-
-| Objeto     | Responsabilidade                                         |
-| ---------- | -------------------------------------------------------- |
-| [algebra]  | Cálculos **Matemáticos** (log, ln, divisão segura, etc.) |
-| [analyze]  | Análise de cada tipo de função                           |
-| [checks]   | Verificações de tipo para os arquivos `.ts`              |
-| [commands] | Comandos do **Programa**                                 |
-| [config]   | Configurações globais do **Programa**                    |
-| [error]    | Mensagens de erro padronizadas                           |
-| [helpers]  | Cálculos e montagem de resultados comuns                 |
-| [i18n]     | Funções de idioma _(internacionalização)_                |
-| [main]     | Orquestra o **Programa**                                 |
-| [state]    | Gerenciamento do estado do **Programa**                  |
-| [ui]       | Interação com o usuário (menus, entradas, erros)         |
-| [values]   | Tipos compartilhados para os arquivos `.ts`              |
-| [version]  | Versão atual                                             |
-| [writing]  | Formatação, tradução e conversão de texto                |
 
 ### Registro de Alterações resumido
 
@@ -90,6 +71,14 @@ Acesse: [![GitHub Pages](https://img.shields.io/badge/Access%20here-GitHub%20Pag
 
 ---
 
+<div align="center">
+
+<sub>© 2025–2026 Adriano Lima. Todos os direitos reservados.</sub>
+
+</div>
+
+---
+
 [1.x]: ../CHANGELOG/CHANGELOG_PT.md#1x
 [2.x]: ../CHANGELOG/CHANGELOG_PT.md#2x
 [3.x]: ../CHANGELOG/CHANGELOG_PT.md#3x
@@ -102,17 +91,3 @@ Acesse: [![GitHub Pages](https://img.shields.io/badge/Access%20here-GitHub%20Pag
 [Licença]: /LICENSE.md#pt-br
 [ROADMAP]: ../ROADMAP/ROADMAP_PT.md
 [SECURITY]: ../SECURITY.md#pt-br
-[algebra]: /src/algebra.js
-[analyze]: /src/analyze.js
-[checks]: /src/checks.js
-[commands]: /src/commands.js
-[config]: /src/config.ts
-[error]: /src/errors.js
-[helpers]: /src/helpers.js
-[i18n]: /src/i18n.ts
-[main]: /src/main.js
-[state]: /src/state.ts
-[ui]: /src/ui.js
-[values]: /src/values.d.ts
-[version]: /src/version.js
-[writing]: /src/writing.js

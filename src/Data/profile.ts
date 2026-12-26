@@ -1,11 +1,34 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
-import { isRecord } from "../Base/checks.js"
-import { request } from "./request.js"
+import { isRecord } from "../Base/checks.ts"
+import { request } from "./request.ts"
+import { readStorage, writeStorage } from "./storage.ts"
 
 type Table = "configs" | "funcs"
 
+type Values = Readonly<Record<string, unknown>> | null
+
+interface LocalRow {
+    values: Values
+    isPending: boolean
+    userId: string | null
+}
+
 const SAVE_FUNCTIONS: Readonly<Record<Table, string>> = { configs: "save_config", funcs: "save_func" }
+
+function readLocal(table: Table): LocalRow | null {
+    try {
+        const entry: unknown = JSON.parse(readStorage(`profile:${table}`) ?? "null")
+
+        return isRecord(entry) ? (entry as unknown as LocalRow) : null
+    } catch {
+        return null
+    }
+}
+
+function writeLocal(table: Table, row: LocalRow): void {
+    writeStorage(`profile:${table}`, JSON.stringify(row))
+}
 
 async function currentUserId(client: SupabaseClient): Promise<string | null> {
     const { data } = await client.auth.getSession()
@@ -13,40 +36,56 @@ async function currentUserId(client: SupabaseClient): Promise<string | null> {
     return data.session?.user.id ?? null
 }
 
-async function save(table: Table, values: Readonly<Record<string, unknown>> | null): Promise<void> {
-    const result: Result<null> = await request("database", async (client: SupabaseClient): Promise<Outcome<null>> => {
-        if ((await currentUserId(client)) == null) return { data: null, error: null }
+async function sync(client: SupabaseClient, table: Table, values: Values, userId: string): Promise<Outcome<null>> {
+    writeLocal(table, { values, isPending: true, userId })
 
-        const response: { error: { message: string } | null } = values == null ? await client.rpc(SAVE_FUNCTIONS[table]) : await client.rpc(SAVE_FUNCTIONS[table], { p_data: values })
+    const response = values == null ? await client.rpc(SAVE_FUNCTIONS[table]) : await client.rpc(SAVE_FUNCTIONS[table], { p_data: values })
 
-        return { data: null, error: response.error }
+    if (response.error == null && JSON.stringify(readLocal(table)?.values) === JSON.stringify(values)) writeLocal(table, { values, isPending: false, userId })
+
+    return { data: null, error: response.error }
+}
+
+async function save(table: Table, values: Values): Promise<void> {
+    writeLocal(table, { values, isPending: true, userId: readLocal(table)?.userId ?? null })
+
+    const result = await request("database", async (client: SupabaseClient): Promise<Outcome<null>> => {
+        const id = await currentUserId(client)
+
+        return id == null ? { data: null, error: null } : sync(client, table, values, id)
     })
 
     if (!result.ok) console.warn("[storage]", result.error.message)
 }
 
 export async function readRow(table: Table): Promise<Record<string, unknown> | null> {
-    const result: Result<Record<string, unknown> | null> = await request("database", async (client: SupabaseClient): Promise<Outcome<Record<string, unknown> | null>> => {
-        const id: string | null = await currentUserId(client)
+    const result = await request("database", async (client: SupabaseClient): Promise<Outcome<null>> => {
+        const id = await currentUserId(client)
 
         if (id == null) return { data: null, error: null }
 
-        const response: { data: unknown; error: { message: string } | null } = await client.from("profiles").select(`${table}(*)`).eq("id", id).maybeSingle()
+        const local = readLocal(table)
 
-        if (response.error != null || !isRecord(response.data)) return { data: null, error: response.error }
+        if (local != null && local.isPending && local.userId === id) return sync(client, table, local.values, id)
 
-        const row: unknown = response.data[table]
+        const response = await client.from("profiles").select(`${table}(*)`).eq("id", id).maybeSingle()
 
-        return { data: isRecord(row) ? row : null, error: null }
+        if (response.error != null) return { data: null, error: response.error }
+
+        const data: unknown = response.data,
+            nested: unknown = isRecord(data) ? data[table] : null,
+            row = isRecord(nested) ? nested : null
+
+        if (row == null && local != null && local.isPending && local.userId == null) return sync(client, table, local.values, id)
+
+        if (JSON.stringify(readLocal(table)) === JSON.stringify(local)) writeLocal(table, { values: row, isPending: false, userId: id })
+
+        return { data: null, error: null }
     })
 
-    if (!result.ok) {
-        console.warn("[storage]", result.error.message)
+    if (!result.ok) console.warn("[storage]", result.error.message)
 
-        return null
-    }
-
-    return result.value
+    return readLocal(table)?.values ?? null
 }
 
 export function writeRow(table: Table, values: Readonly<Record<string, unknown>>): Promise<void> {

@@ -15,8 +15,9 @@ export type Severity = "error" | "warning" | "info"
 
 const DEFAULT_LABELS: ConfirmLabels = { ok: "OK", cancel: "Cancel" },
     LOG_LIMIT = 5,
-    ALLOWED_TAGS: (keyof HTMLElementTagNameMap)[] = ["b", "br", "code", "em", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "i", "kbd", "li", "ol", "p", "small", "span", "strong", "sub", "sup", "ul", "var"],
-    ALLOWED_ATTR: string[] = ["class"]
+    ALLOWED_TAGS: (keyof HTMLElementTagNameMap)[] = ["b", "br", "code", "em", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "i", "kbd", "li", "menu", "ol", "p", "q", "small", "span", "strong", "sub", "sup", "ul", "var"],
+    ALLOWED_ATTR: string[] = ["class"],
+    ARROW_STEPS: Readonly<Partial<Record<string, number>>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
 
 function getElements(): IoElements | null {
     const message: Element | null = document.querySelector("#io-message"),
@@ -37,6 +38,10 @@ function createButton(label: string): HTMLButtonElement {
     button.textContent = label
 
     return button
+}
+
+function keyOf(option: HTMLLIElement): string {
+    return option.firstChild?.textContent ?? ""
 }
 
 async function choose(html: string, labels: string[]): Promise<number> {
@@ -71,10 +76,10 @@ async function choose(html: string, labels: string[]): Promise<number> {
 
             event.preventDefault()
 
-            const step: number = event.key === "ArrowRight" ? 1 : -1,
+            const step = event.key === "ArrowRight" ? 1 : -1,
                 active: Element | null = document.activeElement,
-                activeIndex: number = active instanceof HTMLButtonElement ? buttons.indexOf(active) : -1,
-                current: number = activeIndex === -1 ? (step === 1 ? 0 : buttons.length - 1) : activeIndex
+                activeIndex = active instanceof HTMLButtonElement ? buttons.indexOf(active) : -1,
+                current = activeIndex === -1 ? (step === 1 ? 0 : buttons.length - 1) : activeIndex
 
             buttons[(current + step + buttons.length) % buttons.length]?.focus()
         }
@@ -120,30 +125,90 @@ export async function showConfirm(message: string, labels: Partial<ConfirmLabels
 }
 
 export async function showPrompt(message: string, placeholder = ""): Promise<string | null> {
-    const elements: IoElements | null = getElements()
+    const elements = getElements()
 
     if (elements == null) return null
 
-    const { message: messageElement, input: inputElement, actions: actionsElement }: IoElements = elements
+    const { message: messageElement, input: inputElement, actions: actionsElement } = elements
 
     setHtml(messageElement, message)
     actionsElement.replaceChildren()
-    inputElement.hidden = false
+
+    const options = [...messageElement.querySelectorAll("li")].filter(item => item.firstChild?.nodeName === "KBD" && /^\d$/v.test(keyOf(item)))
+    let selected = 0
+
+    function select(index: number): void {
+        selected = (index + options.length) % options.length
+
+        for (const [position, option] of options.entries()) option.dataset["selected"] = String(position === selected)
+    }
+
+    inputElement.hidden = options.length > 0
     inputElement.placeholder = placeholder
     inputElement.value = ""
-    inputElement.focus()
-    inputElement.select()
 
-    return new Promise<string>((resolve: (value: string) => void): void => {
-        function handleKeyDown(event: KeyboardEvent): void {
-            if (event.key !== "Enter") return
+    if (options.length > 0) select(0)
+    else inputElement.focus()
 
-            event.preventDefault()
-            inputElement.removeEventListener("keydown", handleKeyDown)
-            resolve(inputElement.value)
+    return new Promise<string>(resolve => {
+        function finish(value: string): void {
+            document.removeEventListener("keydown", handleKeyDown)
+            resolve(value)
         }
 
-        inputElement.addEventListener("keydown", handleKeyDown)
+        function handleKeyDown(event: KeyboardEvent): void {
+            const { key, target } = event,
+                element = target instanceof Element && target !== inputElement ? target : null
+
+            if (!inputElement.isConnected || event.altKey || event.ctrlKey || event.metaKey || element?.closest("input, select, textarea") != null) return
+            if (key === "Enter" && (event.repeat || element?.closest("a, button") != null)) return
+
+            if (inputElement.hidden === true && key === "/") {
+                event.preventDefault()
+                inputElement.hidden = false
+                inputElement.value = key
+                inputElement.focus()
+                return
+            }
+
+            if (key === "Escape" && inputElement.hidden === false && options.length > 0) {
+                event.preventDefault()
+                inputElement.value = ""
+                inputElement.hidden = true
+                return
+            }
+
+            if (inputElement.value === "" && options.length > 0) {
+                const step = ARROW_STEPS[key],
+                    wanted = key === "Escape" ? "0" : key,
+                    match = key === "Enter" ? options[selected] : options.find(option => keyOf(option) === wanted)
+
+                if (step != null) {
+                    event.preventDefault()
+                    select(selected + step)
+                    return
+                }
+
+                if (match != null) {
+                    event.preventDefault()
+                    finish(keyOf(match))
+                    return
+                }
+            }
+
+            if (key === "Enter") {
+                event.preventDefault()
+                finish(inputElement.value)
+            } else if (key.length === 1 && inputElement.hidden === false) inputElement.focus()
+        }
+
+        for (const option of options) {
+            option.addEventListener("click", (): void => {
+                finish(keyOf(option))
+            })
+        }
+
+        document.addEventListener("keydown", handleKeyDown)
     })
 }
 

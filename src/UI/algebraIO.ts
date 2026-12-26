@@ -1,9 +1,9 @@
-import { INPUT_FAILED } from "../Base/consts.js"
-import { tr } from "../Lang/i18n.js"
-import { subscript } from "../Lang/writing.js"
-import type { AlgebraIO } from "../Math/algebra.js"
-import { input, isActionConfirmed, notify } from "./display.js"
-import { resolveFunction } from "./ui.js"
+import { INPUT_FAILED } from "../Base/consts.ts"
+import { tr } from "../Lang/i18n.ts"
+import { subscript } from "../Lang/writing.ts"
+import type { AlgebraIO } from "../Math/algebra.ts"
+import { input, isActionConfirmed, notify } from "./display.ts"
+import { resolveFunction } from "./ui.ts"
 
 async function askPoints<Count extends 1 | 2 | 3>(count: Count): Promise<PointPairReturn<Count>> {
     const pairs: Point[] = []
@@ -18,7 +18,22 @@ async function askPoints<Count extends 1 | 2 | 3>(count: Count): Promise<PointPa
     return pairs as PointPairReturn<Count>
 }
 
-function describeExpressionError(error: ExpressionError): string {
+type KindText<K extends Kind> = Translated<`algebra.kind.${K}`>
+
+type InvalidText<E extends Invalid, R extends Kind | null = E["right"]> = R extends null
+    ? TranslatedWith<"algebra.incompatibleFunction", { name: E["operator"]; kind: KindText<E["left"]> }>
+    : R extends Kind
+      ? TranslatedWith<"algebra.incompatible", { operator: E["operator"]; left: KindText<E["left"]>; right: KindText<R> }>
+      : never
+
+type ExpressionErrorText<E extends ExpressionError> = E extends { kind: "notReal"; actual: infer A extends Kind }
+    ? TranslatedWith<"algebra.notReal", { kind: KindText<A> }>
+    : E extends Invalid
+      ? ("divZero" extends E["reason"] ? Translated<"algebra.divZero"> : never) | ("incompatible" extends E["reason"] ? InvalidText<E> : never)
+      : never
+
+export function describeExpressionError<const E extends ExpressionError>(error: E): ExpressionErrorText<E>
+export function describeExpressionError(error: ExpressionError): string {
     if (error.kind === "notReal") return tr("algebra.notReal", { kind: tr(`algebra.kind.${error.actual}`) })
     if (error.reason === "divZero") return tr("algebra.divZero")
     return error.right == null ? tr("algebra.incompatibleFunction", { name: error.operator, kind: tr(`algebra.kind.${error.left}`) }) : tr("algebra.incompatible", { operator: error.operator, left: tr(`algebra.kind.${error.left}`), right: tr(`algebra.kind.${error.right}`) })

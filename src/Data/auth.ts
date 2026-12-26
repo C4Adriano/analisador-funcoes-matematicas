@@ -1,7 +1,16 @@
 import type { AuthChangeEvent, AuthError, AuthResponse, AuthTokenResponsePassword, Session, Subscription, SupabaseClient } from "@supabase/supabase-js"
 
-import { request } from "./request.js"
-import { getClient } from "./supabase.js"
+import { request } from "./request.ts"
+import { getClient } from "./supabase.ts"
+
+interface Credentials {
+    email: string
+    password: string
+}
+
+interface SignUpInput extends Credentials {
+    name: string
+}
 
 export function signIn({ email, password }: Credentials): Promise<Result<Session | null>> {
     return request("auth", async (client: SupabaseClient): Promise<Outcome<Session | null>> => {

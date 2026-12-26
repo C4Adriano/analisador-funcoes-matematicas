@@ -17,11 +17,12 @@
         "noUnusedLocals": true,
         "noUnusedParameters": true,
         "resolveJsonModule": true,
+        "rewriteRelativeImportExtensions": true,
         "skipLibCheck": true,
         "types": ["node"],
         "verbatimModuleSyntax": true
     },
-    "exclude": ["**/node_modules", "dist", "**/.VSCodeCounter", "**/.vscode", "**/.ruff_cache", "**/__pycache__", "**/*.tsbuildinfo", "pessoal", "supabase/.temp"],
+    "exclude": ["node_modules", "dist", ".VSCodeCounter", ".vscode", ".ruff_cache", "__pycache__", "**/*.tsbuildinfo", "eslint.config.ts", "eslint.config.d.ts", "scripts/bump-version.ts", "pessoal", "supabase/.temp", "tools"],
     "files": ["src/global.d.ts"],
     "include": ["**/*.ts*"],
     "watchOptions": { "excludeDirectories": ["**/node_modules", "dist", "**/.VSCodeCounter", "**/.vscode", "**/.ruff_cache", "**/__pycache__", "pessoal", "supabase/.temp"] }

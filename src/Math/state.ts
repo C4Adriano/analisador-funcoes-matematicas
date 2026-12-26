@@ -1,5 +1,5 @@
-import type { INPUT_FAILED } from "../Base/consts.js"
-import { MathFunction } from "../Math/math.js"
+import type { INPUT_FAILED } from "../Base/consts.ts"
+import { MathFunction } from "../Math/math.ts"
 
 class StateStore {
     public askCoeffs: Toggle = "on"

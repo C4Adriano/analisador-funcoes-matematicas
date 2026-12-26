@@ -6,8 +6,6 @@
 
 ## Política de Segurança / Security Policy
 
-<sub>Todos os direitos reservados / All rights reserved © Adriano Lima 2025–presente / present</sub>
-
 </div>
 
 ---
@@ -24,8 +22,8 @@ Apenas a última versão menor (_minor_) da versão principal (_major_) atual re
 
 | Versão  | Suportada |
 | ------- | --------- |
-| 7.x.x   | ✅        |
-| < 7.0.0 | ❌        |
+| 8.x.x   | ✅        |
+| < 8.0.0 | ❌        |
 
 ### Versão Atual
 
@@ -70,6 +68,14 @@ Future **Versions** may include **User** accounts and data storage.
 When that happens, this policy will be updated — and vulnerabilities involving **User** data should **NOT** be reported publicly.
 
 Until then, if in doubt, contact the **Author** directly via **GitHub**: [@C4Adriano]
+
+---
+
+<div align="center">
+
+<sub>© 2025–2026 Adriano Lima. Todos os direitos reservados / All rights reserved.</sub>
+
+</div>
 
 ---
 

@@ -2,28 +2,31 @@ import { execFileSync } from "node:child_process"
 import { closeSync, fstatSync, openSync, readSync, writeFileSync } from "node:fs"
 import pkg from "../package.json" with { type: "json" }
 
+function readMessageFile(filePath: string): string {
+    const fileDescriptor = openSync(filePath, "r")
+    try {
+        const { size } = fstatSync(fileDescriptor),
+            buffer = Buffer.alloc(size)
+        readSync(fileDescriptor, buffer, 0, size, 0)
+        return buffer
+            .toString("utf8")
+            .replace(/^\u{FEFF}/v, "")
+            .trim()
+    } finally {
+        closeSync(fileDescriptor)
+    }
+}
+
 const gitPath = process.platform === "win32" ? String.raw`C:\Program Files\Git\cmd\git.exe` : "/usr/bin/git",
-    msgFile = process.argv[2],
-    message = msgFile
-        ? (() => {
-              const fileDescriptor = openSync(msgFile, "r")
-              try {
-                  const { size } = fstatSync(fileDescriptor),
-                      buffer = Buffer.alloc(size)
-                  readSync(fileDescriptor, buffer, 0, size, 0)
-                  return buffer
-                      .toString("utf8")
-                      .replace(/^\u{FEFF}/v, "")
-                      .trim()
-              } finally {
-                  closeSync(fileDescriptor)
-              }
-          })()
-        : execFileSync(gitPath, ["log", "-1", "--pretty=%B"])
-              .toString()
-              .replace(/^\u{FEFF}/v, "")
-              .trim(),
-    firstLine = message.split("\n", 1)[0],
+    msgFile: string | undefined = process.argv[2],
+    message =
+        msgFile !== undefined && msgFile.length > 0
+            ? readMessageFile(msgFile)
+            : execFileSync(gitPath, ["log", "-1", "--pretty=%B"])
+                  .toString()
+                  .replace(/^\u{FEFF}/v, "")
+                  .trim(),
+    [firstLine] = message.split("\n", 1),
     isMajor = firstLine.startsWith("feat: :fire:"),
     isMinor = !isMajor && firstLine.startsWith("feat:"),
     isPatch = !isMajor && !isMinor && firstLine.startsWith("fix:")

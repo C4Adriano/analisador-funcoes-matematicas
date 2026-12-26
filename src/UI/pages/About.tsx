@@ -2,11 +2,15 @@ import type { JSX } from "react/jsx-runtime"
 
 import { AUTHOR, COPYRIGHT_PERIOD, REPOSITORY, REPOSITORY_URL } from "../../Base/project.js"
 import { tr } from "../../Lang/i18n.js"
+import { VERSION } from "../../version.js"
+import { useLanguage } from "../useLanguage.js"
 
 export function About(): JSX.Element {
+    useLanguage()
+
     return (
-        <>
-            <h2>{tr("commands.title")}</h2>
+        <section className="card centered">
+            <h2>{tr("banner.title", { version: VERSION })}</h2>
             <p>{tr("main.documentDescription")}</p>
             <dl>
                 <dt>{tr("commands.author")}</dt>
@@ -18,9 +22,7 @@ export function About(): JSX.Element {
                     </a>
                 </dd>
             </dl>
-            <p>
-                {tr("commands.copyright")} © {AUTHOR} {COPYRIGHT_PERIOD}
-            </p>
-        </>
+            <p className="muted">{tr("banner.copyright", { author: AUTHOR, period: COPYRIGHT_PERIOD, rights: tr("commands.copyright") })}</p>
+        </section>
     )
 }

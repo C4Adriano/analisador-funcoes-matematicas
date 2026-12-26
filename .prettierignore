@@ -19,5 +19,4 @@ dist/
 node_modules/
 package-lock.json
 notes.md
-pessoal/
 supabase/.temp/

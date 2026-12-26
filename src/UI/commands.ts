@@ -1,413 +1,342 @@
-import { Config, type ConfigKey, type ConfigType, isConfigKey } from "../Base/config.js"
-import { tr } from "../Lang/i18n.js"
-import { configItem, lowercase, noAccents } from "../Lang/writing.js"
-import { State } from "../Math/state.js"
-import { banner } from "./banner.js"
-import { confirmLanguageChange, isActionConfirmed, notify } from "./display.js"
-import { range } from "./ui.js"
+import { isText } from "../Base/checks.ts"
+import { Config, type ConfigKey, type ConfigType, isConfigKey } from "../Base/config.ts"
+import { tr } from "../Lang/i18n.ts"
+import { configItem, type ConfigItemText, lowercase, noAccents } from "../Lang/writing.ts"
+import { banner } from "./banner.ts"
+import { confirmLanguageChange, isActionConfirmed, notify } from "./display.ts"
+import { range } from "./ui.ts"
 
+type ShortCommands = Extract<KeysWithoutParameters, `commands.short${string}`>
+type LongCommands = Extract<KeysWithoutParameters, `commands.long${string}`>
+type SearchMenuText =
+    `=== ${TranslatedWith<"commands.search", { term: string }>} ===<br>${TranslatedWith<"commands.resultsSearch", { len: number; page: number; total: number }>}<br>${string}<hr>8 = ${Translated<"commands.previous">} | 9 = ${Translated<"commands.next">} | 0 = ${Translated<"commands.back">}`
+type HelpMenuText = `=== ${Translated<"commands.help">} ===<br>${TranslatedWith<"commands.page", { page: number; total: number }>}${string}<hr>8 = ${Translated<"commands.previous">} | 9 = ${Translated<"commands.next">} | 0 = ${Translated<"commands.back">}`
+type CommandKey<T extends string> = T extends `commands.short${infer Name}` ? Uncapitalize<Name> : never
 type CommandAction = (argument: boolean | null, parts: [cmd: string, raw: string]) => CommandNames | Promise<CommandNames | null> | Promise<void>
+interface CommandEntry<K extends string> {
+    short: Extract<ShortCommands, `commands.short${Capitalize<K>}`>
+    long: Extract<LongCommands, `commands.long${Capitalize<K>}`>
+    variations: string[]
+    action: CommandAction
+}
+
+const ANGLE_ALIASES: Record<AngleUnit, string[]> = { deg: ["deg", "graus", "grados"], rad: ["rad", "radianos", "radianes", "radians"] },
+    SEPARATOR_ALIASES: Record<DecimalSeparator, string[]> = { comma: ["comma", "virgula", "coma"], dot: ["dot", "ponto", "punto"] },
+    FUNCTION_ALIASES: Record<Exclude<ShowFunction, Toggle>, string[]> = { changed: ["changed", "alterada", "cambiada"] },
+    LANGUAGE_ALIASES: Record<Language, string[]> = { "pt-br": ["pt-br", "br", "brasil"], "pt-pt": ["pt-pt", "pt", "portugal"], "en-us": ["en-us", "en", "usa"], "en-gb": ["en-gb", "gb", "uk"], "es-419": ["es-419", "es", "latam"], "es-es": ["es-es", "espana"] },
+    TEXT_CASE_ALIASES: Record<TextCase, string[]> = { capitalized: ["capitalized", "capitalizado", "cap"], uppercase: ["uppercase", "maiuscula", "mayuscula", "upper"], lowercase: ["lowercase", "minuscula", "lower"], default: ["default", "padrao", "predeterminado", "normal"] }
+
+function everyAlias(table: Record<string, string[]>): string[] {
+    return Object.values(table).flat()
+}
+
+function matchAlias<K extends string>(table: Record<K, string[]>, target: string): K | null {
+    const [match = null] = (Object.entries(table) as [K, string[]][]).find(([, aliases]) => aliases.includes(target)) ?? []
+
+    return match
+}
+
+const CMDS: { [K in CommandKey<ShortCommands>]: CommandEntry<K> } = {
+    about: { short: "commands.shortAbout", long: "commands.longAbout", variations: ["sobre", "acerca", "info"], action: async () => notify(banner("about", "<br>")) },
+    accents: { short: "commands.shortAccents", long: "commands.longAccents", variations: ["acentos", "tildes"], action: async argument => change("showAccents", toggle(argument, "showAccents")) },
+    change: { short: "commands.shortChange", long: "commands.longChange", variations: ["alterar", "cambiar", "edit"], action: (): "change" => "change" },
+    confirm: { short: "commands.shortConfirm", long: "commands.longConfirm", variations: ["confirmar"], action: async argument => change("inputConfirm", toggle(argument, "inputConfirm")) },
+    confirmExit: { short: "commands.shortConfirmExit", long: "commands.longConfirmExit", variations: ["confirmexit", "confirmarsaida", "confirmarsalida"], action: async argument => change("exitConfirm", toggle(argument, "exitConfirm")) },
+    debug: { short: "commands.shortDebug", long: "commands.longDebug", variations: ["depurar", "dbg"], action: async (): Promise<void> => notify("Debug unavailable.", { type: "console" }) },
+    errors: { short: "commands.shortErrors", long: "commands.longErrors", variations: ["erros", "errores", "err"], action: async argument => change("showErrors", toggle(argument, "showErrors")) },
+    exit: { short: "commands.shortExit", long: "commands.longExit", variations: ["sair", "salir", "quit", "q"], action: (): "exit" => "exit" },
+    explain: { short: "commands.shortExplain", long: "commands.longExplain", variations: ["explicar", "exp"], action: async argument => change("showExplanations", toggle(argument, "showExplanations")) },
+    function: {
+        short: "commands.shortFunction",
+        long: "commands.longFunction",
+        variations: ["funcao", "funcion", "fn", ...everyAlias(FUNCTION_ALIASES)],
+        action: async (argument, [command, raw]) => change("showFunction", matchAlias(FUNCTION_ALIASES, isText(raw) ? raw : command) ?? toggle(argument, "showFunction")),
+    },
+    help: { short: "commands.shortHelp", long: "commands.longHelp", variations: ["ajuda", "ayuda", "h", "?"], action: async (_, [, raw]) => help(raw) },
+    history: { short: "commands.shortHistory", long: "commands.longHistory", variations: ["historico", "historial", "hist"], action: (): "history" => "history" },
+    multiples: { short: "commands.shortMultiples", long: "commands.longMultiples", variations: ["multiplos", "multi"], action: async argument => change("implicitMulti", toggle(argument, "implicitMulti")) },
+    review: { short: "commands.shortReview", long: "commands.longReview", variations: ["rever", "revisar", "ver"], action: (): "review" => "review" },
+    separator: {
+        short: "commands.shortSeparator",
+        long: "commands.longSeparator",
+        variations: ["separador", "sep", ...everyAlias(SEPARATOR_ALIASES)],
+        action: async (argument, [command, raw]) => change("decimalSeparator", matchAlias(SEPARATOR_ALIASES, isText(raw) ? raw : command) ?? toggle(argument, "decimalSeparator", ["comma", "dot"])),
+    },
+    shortcuts: { short: "commands.shortShortcuts", long: "commands.longShortcuts", variations: ["atalhos", "atajos", "sc"], action: async (_, [, raw]) => shortcuts(raw) },
+    start: { short: "commands.shortStart", long: "commands.longStart", variations: ["inicio", "menu"], action: (): "start" => "start" },
+    unicode: { short: "commands.shortUnicode", long: "commands.longUnicode", variations: ["uni"], action: async argument => change("showUnicode", toggle(argument, "showUnicode")) },
+    version: { short: "commands.shortVersion", long: "commands.longVersion", variations: ["versao", "v"], action: async () => notify(banner("version", "<br>")) },
+    config: {
+        short: "commands.shortConfig",
+        long: "commands.longConfig",
+        variations: ["configuracao", "configuracion", "cfg"],
+        action: async (argument, [, raw]): Promise<"config" | null> => {
+            if (!isText(raw)) return "config"
+            isConfigKey(raw) ? await change(raw, toggle(argument, raw)) : await notify(tr("commands.invalidSetting"), { explanation: tr("commands.invalidSettingExp", { setting: raw }), type: "error" })
+            return null
+        },
+    },
+    degrees: {
+        short: "commands.shortDegrees",
+        long: "commands.longDegrees",
+        variations: everyAlias(ANGLE_ALIASES),
+        action: async (_, [command, raw]): Promise<void> => {
+            if (isText(raw)) {
+                const match = matchAlias(ANGLE_ALIASES, raw)
+
+                return match == null ? notify(tr("commands.invalidSetting"), { explanation: tr("commands.invalidSettingExp", { setting: raw }), type: "error" }) : change("angleUnit", match)
+            }
+
+            return change("angleUnit", matchAlias(ANGLE_ALIASES, command) ?? (Config.angleUnit === "deg" ? "rad" : "deg"))
+        },
+    },
+    language: {
+        short: "commands.shortLanguage",
+        long: "commands.longLanguage",
+        variations: ["lingua", "idioma", "lang", ...everyAlias(LANGUAGE_ALIASES)],
+        action: async (_, [command, raw]): Promise<void> => {
+            const target = isText(raw) ? raw : command,
+                match = matchAlias(LANGUAGE_ALIASES, target)
+
+            if (match != null) return (await confirmLanguageChange(match)) === "same" ? notify(tr("commands.languageAlready"), { type: "warning" }) : undefined
+
+            return isText(raw) ? notify(tr("commands.invalidLanguage"), { explanation: tr("commands.noteInvalidLanguage", { language: target }), type: "error" }) : undefined
+        },
+    },
+    reset: {
+        short: "commands.shortReset",
+        long: "commands.longReset",
+        variations: ["resetar", "restablecer", "restore"],
+        action: async (): Promise<void> => {
+            await Config.reset()
+            await notify(tr("commands.resetConfirm"), { type: "warning" })
+        },
+    },
+    search: {
+        short: "commands.shortSearch",
+        long: "commands.longSearch",
+        variations: ["pesquisar", "buscar", "find", "s"],
+        action: async (_, [, raw]): Promise<void> => {
+            if (!isText(raw)) {
+                await notify(tr("commands.emptySearch"), { explanation: tr("commands.usageSearch"), type: "error" })
+                return
+            }
+
+            const term = noAccents(lowercase(raw)),
+                results = commandIds().filter(id => {
+                    const command = CMDS[id]
+                    return [id, tr(command.short), tr(command.long), ...command.variations].some(candidate => noAccents(lowercase(candidate)).includes(term))
+                })
+
+            if (results.length === 0) {
+                await notify(tr("commands.noCommand", { term }), { type: "warning" })
+                return
+            }
+
+            const total = Math.ceil(results.length / 5)
+            let page = 1,
+                answer: number | CommandNames
+
+            function buildMenuText(): SearchMenuText {
+                return `=== ${tr("commands.search", { term })} ===<br>${tr("commands.resultsSearch", { len: results.length, page, total })}<br>${results
+                    .slice((page - 1) * 5, Math.min(page * 5, results.length))
+                    .map(name => `<br>/${name} — ${tr(CMDS[name].short)}`)
+                    .join("")}<hr>8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`
+            }
+
+            do {
+                page = Math.min(Math.max(page, 1), total)
+
+                answer = await range(buildMenuText, { max: 9, commands: true })
+
+                page += answer === 8 ? -1 : answer === 9 ? 1 : 0
+            } while (answer !== 0)
+        },
+    },
+    textCase: {
+        short: "commands.shortTextCase",
+        long: "commands.longTextCase",
+        variations: ["textcase", "capitalizacao", "capitalizacion", ...everyAlias(TEXT_CASE_ALIASES)],
+        action: async (_, [command, raw]): Promise<void> => {
+            const TEXT_CASES: TextCase[] = ["capitalized", "uppercase", "lowercase", "default"]
+
+            if (isText(raw)) {
+                const match = matchAlias(TEXT_CASE_ALIASES, raw)
+
+                return match == null ? notify(tr("commands.invalidSetting"), { explanation: tr("commands.invalidSettingExp", { setting: raw }), type: "error" }) : change("textCase", match)
+            }
+
+            return change("textCase", matchAlias(TEXT_CASE_ALIASES, command) ?? TEXT_CASES[(TEXT_CASES.indexOf(Config.textCase) + 1) % TEXT_CASES.length] ?? "default")
+        },
+    },
+}
+
+type CommandId = CommandKey<ShortCommands>
+
+function commandIds(): CommandId[] {
+    return Object.keys(CMDS) as CommandId[]
+}
+
+function isCommandId(value: unknown): value is CommandId {
+    return isText(value) && Object.hasOwn(CMDS, value)
+}
 
 function toggle(argument: boolean | null, key: ConfigKey): Toggle
 function toggle<const Values extends readonly [string, string]>(argument: boolean | null, key: ConfigKey, values: Values): Values[number]
 function toggle(argument: boolean | null, key: ConfigKey, values: readonly [string, string] = ["on", "off"]): string {
-    const [first, second] = values
-    return argument == null ? (Config[key] === first ? second : first) : argument ? first : second
+    return argument == null ? (Config[key] === values[0] ? values[1] : values[0]) : argument ? values[0] : values[1]
 }
 
-async function change<K extends ConfigKey>(name: K, value?: ConfigType[K] | null): Promise<void> {
-    const currentValue = Config[name]
+type ChangedItemText<N extends ConfigKey> = N extends ConfigKey ? ConfigItemText<TranslatedWith<"commands.changed", { setting: N }>, N> : never
 
-    if (value == null && typeof currentValue === "boolean") Object.assign(Config, { [name]: !currentValue })
-    else if (value != null && typeof currentValue === typeof value) Object.assign(Config, { [name]: value })
-    else return
+function changedItem<const N extends ConfigKey>(name: N): ChangedItemText<N>
+function changedItem(name: ConfigKey): string {
+    return configItem(tr("commands.changed", { setting: name }), name)
+}
+
+async function change<K extends ConfigKey>(name: K, value: ConfigType[K]): Promise<void> {
+    if (typeof Config[name] !== typeof value) return
+
+    Object.assign(Config, { [name]: value })
 
     await Config.save()
-    await notify(configItem(`${tr("commands.changed")} "${name}"`, name), { type: "warning" })
+    await notify(changedItem(name), { type: "warning" })
 }
 
 async function help(specific: string): Promise<void> {
-    const cmds = listCmds()
+    if (isText(specific)) {
+        const canonical = resolveCommand(specific)
 
-    if (specific.trim() !== "") {
-        const canonical = resolveCommand(specific, cmds)
+        if (canonical == null) return notify(tr("commands.unknownCommand"), { explanation: tr("commands.invalidCommandExp", { command: specific }), type: "error" })
 
-        if (canonical == null) {
-            await notify(tr("commands.unknownCommand"), { explanation: tr("commands.invalidCommandExp", { command: specific }), type: "error" })
-            return
-        }
+        const command = CMDS[canonical]
 
-        const command = cmds[canonical]
-        if (command == null) return
-
-        const shortList = [canonical, ...command.variations].join(", ")
-        await notify(`“/${canonical}” — ${command.long}<br>${tr("commands.variations")}${shortList}`)
-        return
+        return notify(tr("commands.variations", { command: canonical, long: tr(command.long), list: [canonical, ...command.variations].join(", ") }))
     }
 
-    const key = Object.keys(cmds),
-        total = Math.ceil(key.length / 5)
+    const ids: CommandId[] = commandIds(),
+        total: number = Math.ceil(ids.length / 5)
     let page = 1,
         answer: number | CommandNames
+
+    function buildMenuText(): HelpMenuText {
+        return `=== ${tr("commands.help")} ===<br>${tr("commands.page", { page, total })}${ids
+            .slice((page - 1) * 5, Math.min(page * 5, ids.length))
+            .map(name => {
+                const aliases = CMDS[name].variations.filter(variation => variation !== name)
+
+                return `<br>/${name} — ${tr(CMDS[name].short)}<br> ↳ ${aliases.length === 0 ? "N/A" : aliases.join(", ")}`
+            })
+            .join("")}<hr>8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`
+    }
 
     do {
         page = Math.min(Math.max(page, 1), total)
 
-        answer = await range(
-            `=== ${tr("commands.help")} ===<br>${tr("commands.page")} ${page}/${total}${key
-                .slice((page - 1) * 5, Math.min(page * 5, key.length))
-                .map(name => `<br>/${name} — ${cmds[name]!.short}<br> ↳ ${[name, ...cmds[name]!.variations].join(", ")}`)
-                .join("")}<hr>8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`,
-            { max: 9, commands: true },
-        )
+        answer = await range(buildMenuText, { max: 9, commands: true })
 
         page += answer === 8 ? -1 : answer === 9 ? 1 : 0
     } while (answer !== 0)
+    return undefined
 }
 
-function listCmds(): Record<string, { short: string; long: string; variations: string[]; action: CommandAction }> {
-    return {
-        help: { short: tr("commands.shortHelp"), long: tr("commands.longHelp"), variations: ["ajuda", "help", "a", "h", "cmd", "cmds", "c", "comandos", "?"], action: async (_, [, raw]) => help(raw) },
-        search: {
-            short: tr("commands.shortSearch"),
-            long: tr("commands.longSearch"),
-            variations: ["pesquisa", "pesquisar", "search", "buscar", "find", "procurar", "seek", "s"],
-            action: async (_, [, raw]): Promise<void> => {
-                if (raw.trim() === "") {
-                    await notify(tr("commands.emptySearch"), { explanation: tr("commands.usageSearch"), type: "error" })
-                    return
-                }
-
-                const term = noAccents(lowercase(raw)),
-                    cmds = listCmds(),
-                    results = Object.keys(cmds).filter(key => {
-                        const command = cmds[key]
-                        return command != null && [key, command.short, command.long, ...command.variations].some(candidate => noAccents(lowercase(candidate)).includes(term))
-                    })
-
-                if (results.length === 0) {
-                    await notify(`${tr("commands.noCommand")}"${term}"`, { type: "warning" })
-                    return
-                }
-
-                const total = Math.ceil(results.length / 5)
-                let page = 1,
-                    answer: number | CommandNames
-
-                do {
-                    page = Math.min(Math.max(page, 1), total)
-
-                    answer = await range(
-                        `=== ${tr("commands.search")}"${term}" ===<br>${results.length} ${tr("commands.resultsSearch")}${page}/${total}<br>${results
-                            .slice((page - 1) * 5, Math.min(page * 5, results.length))
-                            .map(name => `<br>/${name} — ${cmds[name]!.short}`)
-                            .join("")}<hr>8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`,
-                        { max: 9, commands: true },
-                    )
-
-                    page += answer === 8 ? -1 : answer === 9 ? 1 : 0
-                } while (answer !== 0)
-            },
-        },
-        shortcuts: { short: tr("commands.shortShortcuts"), long: tr("commands.longShortcuts"), variations: ["atalhos", "shortcuts", "variacoes", "variacao", "aliases", "alias", "sc"], action: async (_, [, raw]) => shortcuts(raw) },
-        about: {
-            short: tr("commands.shortAbout"),
-            long: tr("commands.longAbout"),
-            variations: ["sobre", "about", "info", "informacoes", "informacao", "projeto"],
-            action: async (): Promise<void> => {
-                await notify(banner("about", "<br>"))
-            },
-        },
-        config: {
-            short: tr("commands.shortConfig"),
-            long: tr("commands.longConfig"),
-            variations: ["config", "configuracoes", "conf", "settings", "cfg"],
-            action: async (argument, [, raw]): Promise<"config" | null> => {
-                if (raw.trim() === "") {
-                    State.menuChoice = "config"
-                    return "config"
-                }
-
-                if (isConfigKey(raw)) await change(raw, toggle(argument, raw))
-                else await notify(tr("commands.invalidSetting"), { explanation: tr("commands.invalidSettingExp", { setting: raw }), type: "error" })
-
-                return null
-            },
-        },
-        reset: {
-            short: tr("commands.shortReset"),
-            long: tr("commands.longReset"),
-            variations: ["resetar", "reset", "restaurar", "restore"],
-            action: async (): Promise<void> => {
-                await Config.reset()
-                await notify(tr("commands.resetConfirm"), { type: "warning" })
-            },
-        },
-        start: {
-            short: tr("commands.shortStart"),
-            long: tr("commands.longStart"),
-            variations: ["inicio", "start", "home", "menu", "voltar", "back"],
-            action: (): "start" => {
-                State.menuChoice = "start"
-                return "start"
-            },
-        },
-        review: {
-            short: tr("commands.shortReview"),
-            long: tr("commands.longReview"),
-            variations: ["rever", "review", "rev", "rver", "coefs", "coeficientes", "ver"],
-            action: (): "review" => {
-                State.menuChoice = "review"
-                return "review"
-            },
-        },
-        change: {
-            short: tr("commands.shortChange"),
-            long: tr("commands.longChange"),
-            variations: ["alterar", "change", "editar", "edit", "modificar", "modify"],
-            action: (): "change" => {
-                State.menuChoice = "change"
-                return "change"
-            },
-        },
-        history: {
-            short: tr("commands.shortHistory"),
-            long: tr("commands.longHistory"),
-            variations: ["historico", "history", "hist"],
-            action: (): "history" => {
-                State.menuChoice = "history"
-                return "history"
-            },
-        },
-        version: {
-            short: tr("commands.shortVersion"),
-            long: tr("commands.longVersion"),
-            variations: ["versao", "version", "vers", "v"],
-            action: async (): Promise<void> => {
-                await notify(banner("version", "<br>"))
-            },
-        },
-        unicode: { short: tr("commands.shortUnicode"), long: tr("commands.longUnicode"), variations: ["unicode", "uni"], action: async argument => change("showUnicode", toggle(argument, "showUnicode")) },
-        accents: { short: tr("commands.shortAccents"), long: tr("commands.longAccents"), variations: ["acentos", "accents", "acento", "accent"], action: async argument => change("showAccents", toggle(argument, "showAccents")) },
-        explain: { short: tr("commands.shortExplain"), long: tr("commands.longExplain"), variations: ["explicar", "explicacoes", "explain", "explicacao", "exp"], action: async argument => change("showExplanations", toggle(argument, "showExplanations")) },
-        textcase: {
-            short: tr("commands.shortTextCase"),
-            long: tr("commands.longTextCase"),
-            variations: ["textcase", "capitalizacao", "capitalizar", "capitalize", "capitalized", "capitalise", "capitalised", "cap", "maiuscula", "maiusculas", "uppercase", "upper", "minuscula", "minusculas", "lowercase", "lower", "normal", "default"],
-            action: async (_, [, raw]): Promise<void> => {
-                const TEXT_CASES: TextCase[] = ["capitalized", "uppercase", "lowercase", "default"],
-                    hasArgument = raw.trim() !== "",
-                    target = hasArgument ? noAccents(lowercase(raw)) : "",
-                    TEXT_CASE_ALIASES: Record<TextCase, string[]> = {
-                        capitalized: ["capitalizado", "capitalizada", "capitalize", "capitalized", "capitalise", "capitalised", "cap"],
-                        uppercase: ["maiuscula", "maiusculas", "uppercase", "upper"],
-                        lowercase: ["minuscula", "minusculas", "lowercase", "lower"],
-                        default: ["normal", "default"],
-                    }
-                let value: TextCase
-
-                if (hasArgument) {
-                    const match = (Object.entries(TEXT_CASE_ALIASES) as [TextCase, string[]][]).find(([, aliases]) => aliases.includes(target))?.[0]
-
-                    if (match == null) {
-                        await notify(tr("commands.invalidSetting"), { explanation: tr("commands.invalidSettingExp", { setting: target }), type: "error" })
-                        return
-                    }
-
-                    value = match
-                } else value = TEXT_CASES[(TEXT_CASES.indexOf(Config.textCase) + 1) % TEXT_CASES.length] ?? "default"
-
-                await change("textCase", value)
-            },
-        },
-        separator: { short: tr("commands.shortSeparator"), long: tr("commands.longSeparator"), variations: ["decimal", "separador", "separator", "sep"], action: async argument => change("decimalSeparator", toggle(argument, "decimalSeparator", ["comma", "dot"])) },
-        multiples: { short: tr("commands.shortMultiples"), long: tr("commands.longMultiples"), variations: ["multiplos", "multiplo", "multiples", "multi"], action: async argument => change("implicitMulti", toggle(argument, "implicitMulti")) },
-        confirm: { short: tr("commands.shortConfirm"), long: tr("commands.longConfirm"), variations: ["confirmacoes", "confirm", "confirmations", "confent", "confinp"], action: async argument => change("inputConfirm", toggle(argument, "inputConfirm")) },
-        confirmExit: {
-            short: tr("commands.shortConfirmExit"),
-            long: tr("commands.longConfirmExit"),
-            variations: ["confirmarSaida", "confirmExit", "confirmarsaida", "confirmsaida", "confirmexit", "confsaida", "confexit"],
-            action: async argument => change("exitConfirm", toggle(argument, "exitConfirm")),
-        },
-        errors: { short: tr("commands.shortErrors"), long: tr("commands.longErrors"), variations: ["erros", "erro", "errors", "error", "err"], action: async argument => change("showErrors", toggle(argument, "showErrors")) },
-        function: { short: tr("commands.shortFunction"), long: tr("commands.longFunction"), variations: ["funcao", "mostrarfuncao", "mostrarFuncao", "function", "showfunction", "showFunction", "func", "fn"], action: async argument => change("showFunction", toggle(argument, "showFunction")) },
-        degrees: {
-            short: tr("commands.shortDegrees"),
-            long: tr("commands.longDegrees"),
-            variations: ["graus", "grau", "degrees", "degree", "deg", "rad", "radianos", "radians"],
-            action: async (_, [, raw]): Promise<void> => {
-                const hasArgument = raw.trim() !== "",
-                    target = hasArgument ? noAccents(lowercase(raw)) : "",
-                    DEGREES_ALIASES: Record<AngleUnit, string[]> = { deg: ["graus", "grau", "degrees", "degree", "deg"], rad: ["radianos", "radians", "rad"] }
-                let value: AngleUnit
-
-                if (hasArgument) {
-                    const match = (Object.entries(DEGREES_ALIASES) as [AngleUnit, string[]][]).find(([, aliases]) => aliases.includes(target))?.[0]
-
-                    if (match == null) {
-                        await notify(tr("commands.invalidSetting"), { explanation: tr("commands.invalidSettingExp", { setting: target }), type: "error" })
-                        return
-                    }
-
-                    value = match
-                } else value = Config.angleUnit === "deg" ? "rad" : "deg"
-
-                await change("angleUnit", value)
-            },
-        },
-        language: {
-            short: tr("commands.shortLanguage"),
-            long: tr("commands.longLanguage"),
-            variations: ["lingua", "language", "lang", "idioma", "pt", "pt-br", "pt-pt", "portugues", "portuguese", "brasileiro", "brazilian", "br", "ptbr", "en", "en-us", "en-gb", "ingles", "english", "anglo", "eua", "usa", "uk", "es", "es-es", "es-419", "espanol"],
-            action: async (_, [command, raw]): Promise<void> => {
-                const LANGUAGE_ALIASES: Record<Language, string[]> = {
-                        "pt-br": ["br", "pt-br", "ptbr", "brasileiro", "brazilian", "brasil", "brazil"],
-                        "pt-pt": ["pt", "pt-pt", "ptpt", "portugues", "portuguese", "portugal"],
-                        "en-us": ["en", "en-us", "enus", "americano", "american", "eua", "usa"],
-                        "en-gb": ["gb", "en-gb", "engb", "ingles", "english", "britanico", "british", "uk"],
-                        "es-419": ["es", "es-419", "espanol"],
-                        "es-es": ["es-es"],
-                    },
-                    hasArgument = raw.trim() !== "",
-                    target = noAccents(lowercase(hasArgument ? raw : command)),
-                    entries = Object.entries(LANGUAGE_ALIASES) as [Language, string[]][],
-                    match = entries.find(([, aliases]) => aliases.includes(target))?.[0]
-
-                if (match != null) {
-                    if ((await confirmLanguageChange(match)) === "same") await notify(tr("commands.languageAlready"), { type: "warning" })
-                    return
-                }
-
-                if (hasArgument) await notify(tr("commands.invalidLanguage"), { explanation: `"${target}" ${tr("commands.noteInvalidLanguage")}`, type: "error" })
-            },
-        },
-        exit: {
-            short: tr("commands.shortExit"),
-            long: tr("commands.longExit"),
-            variations: ["sair", "exit", "//", "ex", "out", "quit", "q", "fechar", "close"],
-            action: (): "exit" => {
-                State.menuChoice = "exit"
-                return "exit"
-            },
-        },
-    }
+function maxDistance(length: number): number {
+    return length <= 2 ? 0 : length <= 5 ? 1 : 2
 }
 
-function levenshteinDistance(left: string, right: string, limit: number): number {
-    const cols: number = left.length + 1
+function damerauDistance(left: string, right: string): number {
+    const table: number[][] = Array.from({ length: left.length + 1 }, (_, row: number): number[] => Array.from({ length: right.length + 1 }, (__, col: number): number => (row === 0 ? col : col === 0 ? row : 0)))
 
-    let previousRow: number[] = Array.from({ length: cols }, (_, col) => col),
-        currentRow: number[] = Array.from({ length: cols }, () => 0)
+    for (let row = 1; row <= left.length; row++) {
+        for (let col = 1; col <= right.length; col++) {
+            const cost: number = left[row - 1] === right[col - 1] ? 0 : 1
+            let distance: number = Math.min(table[row - 1]![col]! + 1, table[row]![col - 1]! + 1, table[row - 1]![col - 1]! + cost)
 
-    for (let row = 1; row <= right.length; row++) {
-        currentRow[0] = row
-        let rowMin: number = row
+            if (row > 1 && col > 1 && left[row - 1] === right[col - 2] && left[row - 2] === right[col - 1]) distance = Math.min(distance, table[row - 2]![col - 2]! + 1)
 
-        for (let col = 1; col < cols; col++) {
-            const cost: number = left[col - 1] === right[row - 1] ? 0 : 1,
-                distance: number = Math.min(previousRow[col]! + 1, currentRow[col - 1]! + 1, previousRow[col - 1]! + cost)
-
-            currentRow[col] = distance
-            rowMin = Math.min(rowMin, distance)
-        }
-
-        if (rowMin > limit) return limit + 1
-
-        const nextRow = previousRow
-        previousRow = currentRow
-        currentRow = nextRow
-    }
-
-    return previousRow[cols - 1]!
-}
-
-function suggestCommand(raw: string): { best: string; distance: number } | null {
-    const cmds = listCmds()
-    let best = "",
-        lowerDistance = 4
-
-    for (const [key, command] of Object.entries(cmds)) {
-        for (const candidate of [key, ...command.variations]) {
-            if (Math.abs(raw.length - candidate.length) > lowerDistance) continue
-            if (raw === candidate) return { best: key, distance: 0 }
-
-            const distance = levenshteinDistance(raw, candidate, lowerDistance)
-            if (distance >= lowerDistance) continue
-
-            lowerDistance = distance
-            best = key
-            if (distance === 0) return { best, distance }
+            table[row]![col] = distance
         }
     }
 
-    return best === "" ? null : { best, distance: lowerDistance }
+    return table[left.length]![right.length]!
+}
+
+interface Suggestion {
+    best: CommandId
+    label: string
+    distance: number
+}
+
+function suggestionLabel(id: CommandId, candidate: string): string {
+    return candidate === id ? id : `${candidate} (${id})`
+}
+
+function suggestCommand(raw: string): Suggestion | null {
+    const limit = maxDistance(raw.length)
+    let found: Suggestion | null = null,
+        bestScore = Infinity
+
+    for (const id of commandIds()) {
+        for (const candidate of [id, ...CMDS[id].variations]) {
+            if (raw === candidate) return { best: id, label: suggestionLabel(id, candidate), distance: 0 }
+
+            const isPrefix = raw.length >= 2 && candidate.startsWith(raw)
+
+            if (!isPrefix && Math.abs(raw.length - candidate.length) > limit) continue
+
+            const distance = damerauDistance(raw, candidate)
+
+            if (!isPrefix && distance > limit) continue
+
+            const score = isPrefix ? candidate.length - raw.length : 100 + distance
+
+            if (score >= bestScore) continue
+
+            bestScore = score
+            found = { best: id, label: suggestionLabel(id, candidate), distance }
+        }
+    }
+
+    return found
 }
 
 export async function processCommand(text: string): Promise<CommandNames | null> {
-    let input = text
-
     for (;;) {
-        if (input.length === 0 || !input.startsWith("/")) return null
+        if (!text.startsWith("/")) return null
 
-        const [command = "", raw = ""] = noAccents(input.slice(1).toLowerCase()).split(" ", 2),
-            cmds = listCmds(),
-            canonical = resolveCommand(command, cmds)
-
-        let argument: boolean | null = null
-
-        if (["true", "1", "sim", "yes", "on", "enable", "enabled", "ligar", "ativar"].includes(raw)) argument = true
-        else if (["false", "0", "nao", "no", "off", "disable", "disabled", "desligar", "desativar"].includes(raw)) argument = false
+        const [command = "", raw = ""] = noAccents(text.slice(1).toLowerCase()).split(" ", 2),
+            canonical = resolveCommand(command),
+            argument: boolean | null = ["true", "1", "sim", "si", "yes", "on", "enable", "enabled", "ligar", "ativar", "activar", "encender"].includes(raw) ? true : ["false", "0", "nao", "no", "off", "disable", "disabled", "desligar", "desativar", "desactivar", "apagar"].includes(raw) ? false : null
 
         if (canonical == null) {
             const suggestion = suggestCommand(command)
 
-            if (suggestion != null) {
-                const { best, distance } = suggestion
-
-                if (await isActionConfirmed(tr("commands.commandSuggestion", { suggestion: best }), { explanation: tr("commands.commandSuggestionExp", { command, suggestion: best, distance }) })) {
-                    input = `/${best} ${raw}`
-                    continue
-                }
-
+            if (suggestion == null) {
+                await notify(tr("commands.invalidCommand"), { explanation: tr("commands.invalidCommandExp", { command }), type: "error" })
                 return null
             }
 
-            await notify(tr("commands.invalidCommand"), { explanation: tr("commands.invalidCommandExp", { command }), type: "error" })
-            return null
+            const { best, label, distance } = suggestion
+
+            if (!(await isActionConfirmed(tr("commands.commandSuggestion", { suggestion: label }), { explanation: tr("commands.commandSuggestionExp", { command, suggestion: label, distance }) }))) return null
+
+            text = `/${best} ${raw}`
+            continue
         }
 
-        const result = await cmds[canonical]?.action(argument, [command, raw])
-        return typeof result === "string" ? result : null
+        const result = await CMDS[canonical].action(argument, [command, raw])
+        return isText(result) ? result : null
     }
 }
 
-function resolveCommand(specific: string, cmds: ReturnType<typeof listCmds>): string | null {
-    if (specific.trim() === "") return null
+function resolveCommand(specific: string): CommandId | null {
+    if (!isText(specific)) return null
 
-    const found = Object.entries(cmds).find(([, command]) => command.variations.includes(specific))
-
-    return found?.[0] ?? (Object.hasOwn(cmds, specific) ? specific : null)
+    return commandIds().find((id: CommandId): boolean => CMDS[id].variations.includes(specific)) ?? (isCommandId(specific) ? specific : null)
 }
 
 async function shortcuts(specific: string): Promise<void> {
-    if (specific.trim() === "") {
-        await notify(tr("commands.commandNotProvided"), { explanation: tr("commands.usageShortcuts"), type: "error" })
-        return
-    }
-
-    const cmds = listCmds(),
-        canonical = resolveCommand(specific, cmds)
-
-    if (canonical == null) {
-        await notify(tr("commands.unknownCommand"), { explanation: tr("commands.invalidCommandExp", { command: specific }), type: "error" })
-        return
-    }
-
-    const variations = cmds[canonical]!.variations.map(v => `/${v}`).join("<br>")
-
-    await notify(`${tr("commands.commandVariations")}“/${canonical}”:<br>${variations}`)
-}
-
-export function isValidCommand(value: unknown): value is CommandNames {
-    return typeof value === "string" && ["config", "exit", "start", "review", "history", "change"].includes(value)
+    if (!isText(specific)) return notify(tr("commands.commandNotProvided"), { explanation: tr("commands.usageShortcuts"), type: "error" })
+    const canonical = resolveCommand(specific)
+    return canonical == null ? notify(tr("commands.unknownCommand"), { explanation: tr("commands.invalidCommandExp", { command: specific }), type: "error" }) : notify(tr("commands.commandVariations", { command: canonical, list: CMDS[canonical].variations.map(v => `/${v}`).join(", ") }))
 }

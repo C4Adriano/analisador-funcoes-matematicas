@@ -1,13 +1,16 @@
-import { isNumber, isText } from "../Base/checks.js"
-import { emitChange } from "../Base/events.js"
-import { round } from "../Base/numeric.js"
+import { isNumber, isText } from "../Base/checks.ts"
+import { emitChange } from "../Base/events.ts"
+import { round } from "../Base/numeric.ts"
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports
-import { readRow, writeRow } from "../Data/profile.js"
-import { type AlgebraIO, variables } from "./algebra.js"
+import { readRow, writeRow } from "../Data/profile.ts"
+import { type AlgebraIO, variables } from "./algebra.ts"
 
 const FUNCTION_TYPES = new Set<FunctionType>(["poly", "exp", "log", "sin", "cos", "tan", "csc", "sec", "cot"]),
     DEFAULT_FUNCTION = { a: "a", b: "b", c: "c", type: "poly" } as const satisfies { type: FunctionType } & NamedCoefficients
 
+function isFunctionType(value: FunctionType): true
+function isFunctionType(value: NonText): false
+function isFunctionType(value: unknown): value is FunctionType
 function isFunctionType(value: unknown): value is FunctionType {
     return isText(value) && FUNCTION_TYPES.has(value as FunctionType)
 }

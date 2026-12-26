@@ -1,32 +1,24 @@
 html {
-    font-family: Roboto, sans-serif;
+    font-family: Roboto, system-ui, sans-serif;
     scroll-behavior: smooth;
 }
 
 body {
-    background-color: var(--bg-color);
-    color: var(--text-color);
-    line-height: 1.6;
-}
-
-.theme-root {
     min-height: 100vh;
     background-color: var(--bg-color);
+    background-image: linear-gradient(var(--grid-color) 1px, transparent 1px), linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+    background-size: 24px 24px;
     color: var(--text-color);
-}
-
-.site-content {
-    max-width: var(--site-width);
-    margin: 0 auto;
-    padding: 0 var(--global-space-md);
+    line-height: 1.6;
 }
 
 h1,
 h2,
 h3 {
     color: var(--title-color);
+    line-height: 1.2;
     text-align: center;
-    text-decoration: underline;
+    text-wrap: balance;
 }
 
 h1 {
@@ -34,6 +26,7 @@ h1 {
 }
 
 h2 {
+    margin: 0;
     font-size: var(--font-h2);
 }
 
@@ -41,26 +34,29 @@ h3 {
     font-size: var(--font-h3);
 }
 
-p,
-label,
-input,
-button {
-    color: var(--text-color);
+p {
+    margin: 0;
 }
 
-p::first-letter {
-    font-size: 200%;
+a {
+    color: var(--accent-color);
 }
 
 a:hover {
-    color: var(--link-hover-color);
-    text-decoration: underline;
+    color: var(--accent-strong);
 }
 
-footer {
-    margin-top: var(--global-space-xl);
-    padding: var(--global-space-md);
-    border-top: 1px solid var(--global-border-color);
-    font-size: var(--font-sm);
-    text-align: center;
+:focus-visible {
+    outline: 3px solid var(--accent-color);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    * {
+        transition: none !important;
+    }
 }

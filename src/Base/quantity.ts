@@ -1,18 +1,25 @@
-import { isRecord } from "./checks.js"
+import { isNumber } from "./checks.ts"
 
 export const PLACES = [0, 3, 4, 5, 6, 7, 8, 9, 10, 20] as const,
     PRECISIONS = [1e-6, 1e-7, 1e-8, 1e-9, 1e-10, 1e-11, 1e-12] as const
 
+type Of<K extends Kind> = Extract<Quantity, { kind: K }>
+type MessageOutcome = Quantity | "divZero"
+type Handler = (left: Quantity, right: Quantity) => MessageOutcome
+type UnaryHandler = (argument: Quantity) => Quantity
+
+export function toPlaces(value: Places): Places
+export function toPlaces(value: NonNumber): null
+export function toPlaces(value: unknown): Places | null
 export function toPlaces(value: unknown): Places | null {
-    return (PLACES as readonly unknown[]).includes(value) ? (value as Places) : null
+    return isNumber(value) && (PLACES as readonly number[]).includes(value) ? (value as Places) : null
 }
 
+export function toPrecision(value: Precision): Precision
+export function toPrecision(value: NonNumber): null
+export function toPrecision(value: unknown): Precision | null
 export function toPrecision(value: unknown): Precision | null {
-    return (PRECISIONS as readonly unknown[]).includes(value) ? (value as Precision) : null
-}
-
-export function isLogBase(value: number): boolean {
-    return value > 0 && value !== 1
+    return isNumber(value) && (PRECISIONS as readonly number[]).includes(value) ? (value as Precision) : null
 }
 
 export function toRadians(angle: number): number {
@@ -52,7 +59,7 @@ function fromDegrees(value: number): AngleQuantity {
 }
 
 function toQuantity(re: number, im: number): Quantity {
-    const tolerance: number = 64 * Number.EPSILON * Math.hypot(re, im)
+    const tolerance = 64 * Number.EPSILON * Math.hypot(re, im)
     if (Math.abs(im) <= tolerance) return real(re)
     return complex(Math.abs(re) <= tolerance ? 0 : re, im)
 }
@@ -62,42 +69,38 @@ function toComplex(quantity: RealQuantity | ComplexQuantity): ComplexQuantity {
 }
 
 function addComplex(left: RealQuantity | ComplexQuantity, right: RealQuantity | ComplexQuantity): Quantity {
-    const l: ComplexQuantity = toComplex(left),
-        r: ComplexQuantity = toComplex(right)
+    const [l, r] = [toComplex(left), toComplex(right)]
     return toQuantity(l.re + r.re, l.im + r.im)
 }
 
 function subComplex(left: RealQuantity | ComplexQuantity, right: RealQuantity | ComplexQuantity): Quantity {
-    const l: ComplexQuantity = toComplex(left),
-        r: ComplexQuantity = toComplex(right)
+    const [l, r] = [toComplex(left), toComplex(right)]
     return toQuantity(l.re - r.re, l.im - r.im)
 }
 
 function mulComplex(left: RealQuantity | ComplexQuantity, right: RealQuantity | ComplexQuantity): Quantity {
-    const l: ComplexQuantity = toComplex(left),
-        r: ComplexQuantity = toComplex(right)
+    const [l, r] = [toComplex(left), toComplex(right)]
     return toQuantity(l.re * r.re - l.im * r.im, l.re * r.im + l.im * r.re)
 }
 
 function divComplex(left: RealQuantity | ComplexQuantity, right: RealQuantity | ComplexQuantity): MessageOutcome {
-    const l: ComplexQuantity = toComplex(left),
-        r: ComplexQuantity = toComplex(right),
-        denominator: number = r.re ** 2 + r.im ** 2
+    const [l, r] = [toComplex(left), toComplex(right)],
+        denominator = r.re ** 2 + r.im ** 2
     return denominator === 0 ? "divZero" : toQuantity((l.re * r.re + l.im * r.im) / denominator, (l.im * r.re - l.re * r.im) / denominator)
 }
 
 function powComplex(base: ComplexQuantity, exponent: RealQuantity): Quantity {
-    const modulus: number = Math.hypot(base.re, base.im) ** exponent.value,
-        Θ: number = Math.atan2(base.im, base.re) * exponent.value
+    const modulus = Math.hypot(base.re, base.im) ** exponent.value,
+        Θ = Math.atan2(base.im, base.re) * exponent.value
     return toQuantity(modulus * Math.cos(Θ), modulus * Math.sin(Θ))
 }
 
 function powReal(base: RealQuantity, exponent: RealQuantity): Quantity {
-    const value: number = base.value ** exponent.value
+    const value = base.value ** exponent.value
     return Number.isNaN(value) ? powComplex(complex(base.value, 0), exponent) : real(value)
 }
 
-const OPERATIONS: OperationTable = {
+const OPERATIONS: Record<Operator, { [L in Kind]?: { [R in Kind]?: (left: Of<L>, right: Of<R>) => MessageOutcome } }> = {
         "+": { real: { real: (l: RealQuantity, r: RealQuantity): RealQuantity => real(l.value + r.value), complex: addComplex }, complex: { real: addComplex, complex: addComplex }, angle: { angle: (l: AngleQuantity, r: AngleQuantity): AngleQuantity => toAngle(l.radians + r.radians) } },
         "-": { real: { real: (l: RealQuantity, r: RealQuantity): RealQuantity => real(l.value - r.value), complex: subComplex }, complex: { real: subComplex, complex: subComplex }, angle: { angle: (l: AngleQuantity, r: AngleQuantity): AngleQuantity => toAngle(l.radians - r.radians) } },
         "*": {
@@ -112,7 +115,7 @@ const OPERATIONS: OperationTable = {
         },
         "^": { real: { real: (l: RealQuantity, r: RealQuantity): MessageOutcome => (l.value === 0 && r.value < 0 ? "divZero" : powReal(l, r)) }, complex: { real: powComplex } },
     },
-    FUNCTIONS: FunctionTable = {
+    FUNCTIONS: Record<FunctionName, { [K in Kind]?: (argument: Of<K>) => Quantity }> = {
         sin: { angle: (a: AngleQuantity): RealQuantity => real(sin(a.radians)) },
         cos: { angle: (a: AngleQuantity): RealQuantity => real(cos(a.radians)) },
         tan: { angle: (a: AngleQuantity): RealQuantity => real(tan(a.radians)) },
@@ -125,7 +128,7 @@ const OPERATIONS: OperationTable = {
     }
 
 export function operate(operator: Operator, left: Quantity, right: Quantity): QuantityResult {
-    const handler: Handler | null = (OPERATIONS[operator][left.kind]?.[right.kind] as Handler | null) ?? null
+    const handler: Handler | null = OPERATIONS[operator][left.kind]?.[right.kind] as Handler | null
     if (handler == null) return { kind: "invalid", reason: "incompatible", operator, left: left.kind, right: right.kind }
     const outcome: MessageOutcome = handler(left, right)
     return outcome === "divZero" ? { kind: "invalid", reason: "divZero", operator, left: left.kind, right: right.kind } : { kind: "valid", value: outcome }
@@ -140,14 +143,10 @@ export const SUFFIXES = new Map<string, Builder>([
 ])
 
 export function callFunction(name: FunctionName, argument: Quantity): QuantityResult {
-    const handler: UnaryHandler | null = (FUNCTIONS[name][argument.kind] as UnaryHandler | undefined) ?? null
+    const handler: UnaryHandler | null = FUNCTIONS[name][argument.kind] as UnaryHandler | null
     return handler == null ? { kind: "invalid", reason: "incompatible", operator: name, left: argument.kind, right: null } : { kind: "valid", value: handler(argument) }
 }
 
 export function isFunctionName(text: string): text is FunctionName {
     return Object.hasOwn(FUNCTIONS, text)
-}
-
-export function isInvalid(value: unknown): value is Invalid {
-    return isRecord(value) && "kind" in value && value["kind"] === "invalid" && "reason" in value
 }

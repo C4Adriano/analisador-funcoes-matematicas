@@ -6,7 +6,7 @@
 
 ## Licença / License
 
-<sub>Todos os direitos reservados / All rights reserved © Adriano Lima 2025–presente / present</sub>
+<sub>© 2025–2026 Adriano Lima. Todos os direitos reservados / All rights reserved.</sub>
 
 </div>
 

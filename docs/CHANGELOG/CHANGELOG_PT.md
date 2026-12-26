@@ -4,8 +4,6 @@
 
 ## Registro de Alterações _(Changelog)_
 
-<sub>Todos os direitos reservados © Adriano Lima 2025–presente</sub>
-
 </div>
 
 ---
@@ -120,6 +118,14 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 ### Adicionado
 
 - **Funções Constantes, Afins e Quadráticas**.
+
+---
+
+<div align="center">
+
+<sub>© 2025–2026 Adriano Lima. Todos os direitos reservados.</sub>
+
+</div>
 
 ---
 

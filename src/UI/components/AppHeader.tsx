@@ -1,8 +1,11 @@
-export class AppHeader extends HTMLElement {
-    public connectedCallback(): void {
+import { tr } from "../../Lang/i18n.js"
+import { TranslatedElement } from "./TranslatedElement.js"
+
+export class AppHeader extends TranslatedElement {
+    protected override render(): void {
         this.innerHTML = `
             <header>
-                <h1>Analisador de Funções Matemáticas</h1>
+                <h1>${tr("commands.title")}</h1>
             </header>
         `
     }

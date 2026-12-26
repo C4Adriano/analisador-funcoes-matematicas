@@ -1,49 +1,46 @@
-export class AppNav extends HTMLElement {
-    public static readonly observedAttributes = ["current-route"]
+import { tr } from "../../Lang/i18n.js"
+import { TranslatedElement } from "./TranslatedElement.js"
 
-    public connectedCallback(): void {
-        this.render()
-        this.addEventListener("click", this.handleClick)
+export class AppNav extends TranslatedElement {
+    public static override readonly observedAttributes: readonly string[] = ["current-route", "lang"]
+
+    public override connectedCallback(): void {
+        super.connectedCallback()
+        this.addEventListener("click", this)
     }
 
     public disconnectedCallback(): void {
-        this.removeEventListener("click", this.handleClick)
+        this.removeEventListener("click", this)
     }
 
-    public attributeChangedCallback(): void {
-        if (this.isConnected) {
-            this.render()
-        }
+    public handleEvent(event: MouseEvent): void {
+        const { target } = event
+
+        if (!(target instanceof HTMLAnchorElement) || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+
+        event.preventDefault()
+        this.dispatchEvent(new CustomEvent("navigate", { bubbles: true, detail: target.dataset["route"] }))
     }
 
-    private render(): void {
-        const currentRoute = this.getAttribute("current-route")
+    protected override render(): void {
+        const focused = this.querySelector<HTMLAnchorElement>("a:focus")?.dataset["route"]
 
         this.innerHTML = `
             <nav>
-                ${this.createItem("/", "Início", currentRoute)}
-                ${this.createItem("/login", "Login", currentRoute)}
-                ${this.createItem("/analyzer", "Analisador", currentRoute)}
-                ${this.createItem("/about", "Sobre", currentRoute)}
+                ${this.createItem("/", "main.start")}
+                ${this.createItem("/login", "auth.signIn")}
+                ${this.createItem("/analyzer", "ui.analyzer")}
+                ${this.createItem("/about", "commands.shortAbout")}
             </nav>
         `
+
+        if (focused != null) this.querySelector<HTMLAnchorElement>(`a[data-route="${focused}"]`)?.focus()
     }
 
-    private createItem(route: string, text: string, currentRoute: string | null): string {
-        return route === currentRoute ? `<span>${text}</span>` : `<a href="${route}" data-route="${route}">${text}</a>`
-    }
+    private createItem(route: string, key: KeysWithoutParameters): string {
+        const current = route === this.getAttribute("current-route") ? 'aria-current="page"' : ""
 
-    private readonly handleClick = (event: MouseEvent): void => {
-        const { target } = event
-
-        if (!(target instanceof HTMLAnchorElement)) return
-
-        const { route } = target.dataset
-        if (route == null) return
-
-        event.preventDefault()
-
-        this.dispatchEvent(new CustomEvent("navigate", { bubbles: true, detail: { route } }))
+        return `<a ${current} data-route="${route}" href="${import.meta.env.BASE_URL}${route.slice(1)}">${tr(key)}</a>`
     }
 }
 

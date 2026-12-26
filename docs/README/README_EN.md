@@ -4,8 +4,6 @@
 
 ## README
 
-<sub>All rights reserved © Adriano Lima 2025–present</sub>
-
 </div>
 
 ---
@@ -38,23 +36,6 @@ Built primarily in pure **JavaScript**, with short, simple modules written in **
 Access: [![GitHub Pages](https://img.shields.io/badge/Access%20here-GitHub%20Pages-blue)](https://c4adriano.github.io/analisador-funcoes-matematicas/)
 
 ### [Code structure](https://github.com/C4Adriano/analisador-funcoes-matematicas/tree/main/src)
-
-| Object     | Responsibility                                               |
-| ---------- | ------------------------------------------------------------ |
-| [algebra]  | **Mathematical** calculations (log, ln, safe division, etc.) |
-| [analyze]  | Analysis of each **Function** type                           |
-| [checks]   | Type-checking utilities for `.ts` files                      |
-| [commands] | Commands of the **Program**                                  |
-| [config]   | Global **Program** settings                                  |
-| [error]    | Standardized error messages                                  |
-| [helpers]  | Common calculations and result assembly                      |
-| [i18n]     | Language functions _(internationalization)_                  |
-| [main]     | Orchestrates the **Program**                                 |
-| [state]    | Management of the **Program**'s state                        |
-| [ui]       | User interaction (menus, inputs, errors)                     |
-| [values]   | Shared types for `.ts` files                                 |
-| [version]  | Current version (`VERSION`)                                  |
-| [writing]  | Formatting, translation, and text conversion                 |
 
 ### Version history
 
@@ -90,6 +71,14 @@ Full **Roadmap [`here`][ROADMAP]**
 
 ---
 
+<div align="center">
+
+<sub>© 2025–2026 Adriano Lima. All rights reserved.</sub>
+
+</div>
+
+---
+
 [1.x]: ../CHANGELOG/CHANGELOG_EN.md#1x
 [2.x]: ../CHANGELOG/CHANGELOG_EN.md#2x
 [3.x]: ../CHANGELOG/CHANGELOG_EN.md#3x
@@ -102,17 +91,3 @@ Full **Roadmap [`here`][ROADMAP]**
 [PT]: README_PT.md
 [ROADMAP]: ../ROADMAP/ROADMAP_EN.md
 [SECURITY]: ../SECURITY.md#en-us
-[algebra]: /src/algebra.js
-[analyze]: /src/analyze.js
-[checks]: /src/checks.js
-[commands]: /src/commands.js
-[config]: /src/config.ts
-[error]: /src/errors.js
-[helpers]: /src/helpers.js
-[i18n]: /src/i18n.ts
-[main]: /src/main.js
-[state]: /src/state.ts
-[ui]: /src/ui.js
-[values]: /src/values.d.ts
-[version]: /src/version.js
-[writing]: /src/writing.js

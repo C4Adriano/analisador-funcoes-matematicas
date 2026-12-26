@@ -1,14 +1,21 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
-import { failure, success } from "../Base/result.js"
-import { getClient } from "./supabase.js"
+import { failure, success } from "../Base/result.ts"
+import { getClient } from "./supabase.ts"
+
+const TIMEOUT_MS = 5000
 
 export async function request<T>(code: ErrorCode, task: (client: SupabaseClient) => Promise<Outcome<T>>): Promise<Result<T>> {
-    const client: Result<SupabaseClient> = getClient()
+    const client = getClient()
 
     if (!client.ok) return failure(client.error.code, client.error.message)
 
-    const outcome: Error | Outcome<T> = await task(client.value).catch((error: unknown): Error => (Error.isError(error) ? error : new Error(String(error))))
+    const timeout = new Promise<never>((_resolve, reject) => {
+            setTimeout(() => {
+                reject(new Error("request timed out"))
+            }, TIMEOUT_MS)
+        }),
+        outcome: Error | Outcome<T> = await Promise.race([task(client.value), timeout]).catch((error: unknown): Error => (Error.isError(error) ? error : new Error(String(error))))
 
     if (Error.isError(outcome)) return failure("network", outcome.message)
 

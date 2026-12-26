@@ -1,5 +1,5 @@
-import { isText } from "../Base/checks.js"
-import { Config } from "../Base/config.js"
+import { isRecord, isText } from "../Base/checks.ts"
+import { Config } from "../Base/config.ts"
 
 import enGB from "./i18n/en-GB.json" with { type: "json" }
 import enUS from "./i18n/en-US.json" with { type: "json" }
@@ -8,7 +8,7 @@ import esES from "./i18n/es-ES.json" with { type: "json" }
 import ptBR from "./i18n/pt-BR.json" with { type: "json" }
 import ptPT from "./i18n/pt-PT.json" with { type: "json" }
 
-const dictionaries = Object.freeze({ "pt-br": ptBR, "pt-pt": ptPT, "en-us": enUS, "en-gb": enGB, "es-419": es419, "es-es": esES }) satisfies Record<Language, typeof ptBR>,
+const DICTIONARIES = Object.freeze({ "pt-br": ptBR, "pt-pt": ptPT, "en-us": enUS, "en-gb": enGB, "es-419": es419, "es-es": esES }) satisfies Record<Language, typeof ptBR>,
     COMMA_DECIMAL_LANGUAGES = new Set<Language>(["pt-br", "pt-pt", "es-419", "es-es"])
 
 export async function changeLanguage(language: Language = "pt-br"): Promise<"same" | "changed"> {
@@ -23,27 +23,23 @@ export async function changeLanguage(language: Language = "pt-br"): Promise<"sam
     return "changed"
 }
 
-const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }
+type TranslationString = `${Language}:${TranslationKey}`
 
-function escapeHtml(value: string): string {
-    // eslint-disable-next-line sonarjs/single-character-alternation
-    return value.replaceAll(/&|<|>|"|'/gv, (char: string): string => ESCAPES[char] ?? char)
-}
+const trCache = new Map<TranslationString, string>()
 
-const trCache = new Map<string, string>()
-
+export function tr<K extends KeysWithoutParameters>(key: K): Translated<K>
+export function tr<K extends KeysWithParameters, const P extends ParametersFor<K>>(key: K, parameters: P): TranslatedWith<K, P>
 export function tr(...parameters: TranslationParameters): string
-export function tr(key: TranslationKey): string
 export function tr(key: TranslationKey, parameters?: Record<string, string | number>): string {
-    const cacheKey = `${Config.language}:${key}`
+    const cacheKey: TranslationString = `${Config.language}:${key}`
     let raw = trCache.get(cacheKey)
 
     if (raw == null) {
-        const resolved = (key as string).split(".").reduce<unknown>((object, part) => (typeof object !== "object" || object == null ? null : (object as Record<string, unknown>)[part]), dictionaries[Config.language])
+        const resolved = (key as string).split(".").reduce<unknown>((object, part) => (isRecord(object) ? object[part] : null), DICTIONARIES[Config.language])
         if (!isText(resolved)) return key
         trCache.set(cacheKey, resolved)
         raw = resolved
     }
 
-    return parameters ? raw.replaceAll(/\{(\w+)\}/gv, (match: string, name: string): string => (Object.hasOwn(parameters, name) ? escapeHtml(String(parameters[name])) : match)) : raw
+    return parameters ? raw.replaceAll(/\{(\w+)\}/gv, (match: string, name: string): string => (Object.hasOwn(parameters, name) ? String(parameters[name]) : match)) : raw
 }

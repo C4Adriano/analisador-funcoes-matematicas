@@ -1,12 +1,13 @@
-import { isNumber, isText } from "../Base/checks.js"
-import { Config } from "../Base/config.js"
-import { INPUT_FAILED, UNKNOWN_TOKEN } from "../Base/consts.js"
-import { log, round } from "../Base/numeric.js"
-import { callFunction, complex, isFunctionName, isInvalid, isLogBase, operate, real, SUFFIXES } from "../Base/quantity.js"
-import { decimal } from "../Lang/writing.js"
-import { State } from "./state.js"
+import { isLogBase, isNumber } from "../Base/checks.ts"
+import { Config } from "../Base/config.ts"
+import { INPUT_FAILED } from "../Base/consts.ts"
+import { log, round } from "../Base/numeric.ts"
+import { decimal } from "../Lang/writing.ts"
+import { evaluateExpression } from "./expression.ts"
+import { State } from "./state.ts"
 
 const COEF_KEYS: readonly Variable[] = ["a", "b", "c"]
+
 type Count = 1 | 2 | 3
 export interface AlgebraIO {
     readonly askExpression: (name: Variable, placeholder: string) => Promise<string | typeof INPUT_FAILED>
@@ -19,130 +20,8 @@ export interface AlgebraIO {
 
 type PointsReader = AlgebraIO["askPoints"]
 
-function unwrap(result: QuantityResult): Quantity {
-    if (result.kind === "invalid") throw new Error("errors.incompatible", { cause: result })
-    return result.value
-}
-
 function numeric(value: NamedCoefficient): number {
     return isNumber(value) ? value : 0
-}
-
-function evaluateExpression(expression = ""): ExpressionResult<typeof UNKNOWN_TOKEN> {
-    if (/[^ %\(\)*+\-.\/0-9A-Z^a-z°√]/v.test(expression) || !isText(expression)) return { kind: "invalid", error: null }
-
-    let pos = 0
-    const ROOT_ALIASES = new Map<string, string>([
-            ["√", "sqrt"],
-            ["raiz", "sqrt"],
-            ["raizQ", "sqrt"],
-            ["raizC", "cbrt"],
-        ]),
-        tokens: (string | number)[] = expression
-            .matchAll(/\d+\.?\d*|\.\d+|\*\*|√|[A-Za-z]+|\S/gv)
-            .map((match): string | number => (/^\d/v.test(match[0]) || /^\.\d/v.test(match[0]) ? Number(match[0]) : match[0]))
-            .toArray()
-
-    function peek(): string | number | undefined {
-        return tokens.at(pos)
-    }
-
-    function consume(): string | number | undefined {
-        return tokens.at(pos++)
-    }
-
-    function parseGroup(): Quantity {
-        consume()
-        const value: Quantity = parseExpression()
-        if (consume() === ")") return value
-        throw new Error("errors.error007")
-    }
-
-    function parsePrimary(): Quantity {
-        const token = peek()
-
-        if (token === "(") return parseGroup()
-
-        if (isNumber(token)) {
-            consume()
-            const suffix = peek(),
-                build: Builder | null = (isText(suffix) ? SUFFIXES.get(suffix) : null) ?? null
-            if (build == null) return real(token)
-            consume()
-            return build(token)
-        }
-
-        if (token === "i") {
-            consume()
-            return complex(0, 1)
-        }
-
-        if (isText(token)) {
-            const name: string = ROOT_ALIASES.get(token) ?? token
-            if (isFunctionName(name)) {
-                consume()
-                if (peek() !== "(") throw new Error("errors.error008")
-                return unwrap(callFunction(name, parseGroup()))
-            }
-        }
-
-        if (isText(token) && /^[A-Za-z√]+$/v.test(token)) throw new Error("unknown token", { cause: UNKNOWN_TOKEN })
-
-        throw new Error("errors.error009")
-    }
-
-    function parsePercent(): Quantity {
-        let value: Quantity = parsePrimary()
-        while (peek() === "%") {
-            consume()
-            value = unwrap(operate("/", value, real(100)))
-        }
-        return value
-    }
-
-    function parsePower(): Quantity {
-        const base: Quantity = parsePercent()
-        if (peek() !== "^" && peek() !== "**") return base
-
-        consume()
-        return unwrap(operate("^", base, parseUnary()))
-    }
-
-    function parseUnary(): Quantity {
-        const token = peek()
-        if (token === "-" || token === "+") {
-            consume()
-            return token === "-" ? unwrap(operate("*", real(-1), parseUnary())) : parseUnary()
-        }
-        return parsePower()
-    }
-
-    function parseBinaryLeft(next: () => Quantity, ops: Operator[]): Quantity {
-        let value: Quantity = next()
-        while (isText(peek()) && ops.includes(peek() as Operator)) {
-            value = unwrap(operate(consume() as Operator, value, next()))
-        }
-        return value
-    }
-
-    function parseTerm(): Quantity {
-        return parseBinaryLeft(parseUnary, ["*", "/"])
-    }
-
-    function parseExpression(): Quantity {
-        return parseBinaryLeft(parseTerm, ["+", "-"])
-    }
-
-    let result: Quantity
-    try {
-        result = parseExpression()
-    } catch (error) {
-        if (!Error.isError(error)) return { kind: "invalid", error: null }
-        if (error.cause === UNKNOWN_TOKEN) return { kind: "symbol", name: UNKNOWN_TOKEN }
-        return { kind: "invalid", error: isInvalid(error.cause) ? error.cause : null }
-    }
-
-    return pos === tokens.length ? { kind: "valid", value: result } : { kind: "invalid", error: null }
 }
 
 export async function variables<Name extends Variable>(io: AlgebraIO, name: Name, placeholder: string = name): Promise<number | Name> {
@@ -150,8 +29,8 @@ export async function variables<Name extends Variable>(io: AlgebraIO, name: Name
         const asked: string | typeof INPUT_FAILED = await io.askExpression(name, placeholder)
         if (asked === INPUT_FAILED) return name
 
-        const raw: string = decimal(asked, { type: "number" }),
-            result: ExpressionResult<typeof UNKNOWN_TOKEN> = evaluateExpression(raw)
+        const raw = decimal(asked, { type: "number" }),
+            result = evaluateExpression(raw)
 
         if (result.kind === "symbol") return name
 
@@ -193,7 +72,7 @@ function solveLinearCoefs(basis: LinearBasis, known: NamedCoefficients, unknownK
 
     for (const { x, y } of points) {
         const row: number[] = []
-        let rhs: number = y
+        let rhs = y
 
         for (const key of unknownKeys) {
             const value: number | null = evaluateBasis(basis, key, x)
@@ -285,17 +164,17 @@ async function solveExponential(coefs: NamedCoefficients, askPoints: PointsReade
     if (unknownKeys.length === 1 && unknownKeys[0] === "a") {
         const [point] = await askPoints(1),
             candidate = ((point.y - numeric(coefs.c)) / numeric(coefs.b)) ** (1 / point.x),
-            solved: number | null = Number.isFinite(candidate) ? round(candidate) : null
+            solved: number | null = isNumber(candidate) ? round(candidate) : null
         return { kind: "valid", value: { ...coefs, a: solved ?? "a" } }
     }
 
     if (unknownKeys.includes("a") && unknownKeys.includes("b")) {
         const [p0, p1] = await askPoints(2),
-            yc0: number = p0.y - numeric(coefs.c),
-            yc1: number = p1.y - numeric(coefs.c),
-            base: number = (yc0 / yc1) ** (1 / (p0.x - p1.x)),
-            coefficient: number = yc0 / base ** p0.x
-        return { kind: "valid", value: { ...coefs, a: Number.isFinite(base) ? round(base) : "a", b: Number.isFinite(coefficient) ? round(coefficient) : "b" } }
+            yc0 = p0.y - numeric(coefs.c),
+            yc1 = p1.y - numeric(coefs.c),
+            base = (yc0 / yc1) ** (1 / (p0.x - p1.x)),
+            coefficient = yc0 / base ** p0.x
+        return { kind: "valid", value: { ...coefs, a: isNumber(base) ? round(base) : "a", b: isNumber(coefficient) ? round(coefficient) : "b" } }
     }
 
     return { kind: "note", note: { v1: "a", v2: "c", v3: "b" }, value: { ...coefs, a: -1, c: 0 } }
@@ -307,7 +186,7 @@ async function solveLogarithmic(coefs: NamedCoefficients, askPoints: PointsReade
 
     const linearKeys = new Set<Variable>(["b", "c"])
     if (unknownKeys.every(key => linearKeys.has(key))) {
-        const base: number = numeric(coefs.a),
+        const base = numeric(coefs.a),
             linear: NamedCoefficients | null = solveLinearCoefs({ b: x => (x > 0 && isLogBase(base) ? log(x, base) : null), c: () => 1 }, coefs, unknownKeys, await askPoints(unknownKeys.length as Count))
         return linear == null ? { kind: "invalid" } : { kind: "valid", value: linear }
     }
@@ -315,17 +194,17 @@ async function solveLogarithmic(coefs: NamedCoefficients, askPoints: PointsReade
     if (unknownKeys.length === 1 && unknownKeys[0] === "a") {
         const [point] = await askPoints(1),
             candidate = point.x ** (numeric(coefs.b) / (point.y - numeric(coefs.c))),
-            solved: number | null = Number.isFinite(candidate) ? round(candidate) : null
+            solved: number | null = isNumber(candidate) ? round(candidate) : null
         return { kind: "valid", value: { ...coefs, a: solved ?? "a" } }
     }
 
     if (unknownKeys.includes("a") && unknownKeys.includes("c")) {
         const [p0, p1] = await askPoints(2),
-            base: number = (p0.x / p1.x) ** (numeric(coefs.b) / (p0.y - p1.y))
-        if (p0.x <= 0 || !isLogBase(base) || !Number.isFinite(base)) return { kind: "valid", value: coefs }
+            base = (p0.x / p1.x) ** (numeric(coefs.b) / (p0.y - p1.y))
+        if (p0.x <= 0 || !isLogBase(base) || !isNumber(base)) return { kind: "valid", value: coefs }
 
         const solvedC = p0.y - numeric(coefs.b) * log(p0.x, base)
-        return { kind: "valid", value: { ...coefs, a: round(base), c: Number.isFinite(solvedC) ? round(solvedC) : "c" } }
+        return { kind: "valid", value: { ...coefs, a: round(base), c: isNumber(solvedC) ? round(solvedC) : "c" } }
     }
 
     return { kind: "note", note: { v1: "a", v2: "b", v3: "c" }, value: { ...coefs, a: -1, b: 1, c: 0 } }

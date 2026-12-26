@@ -1,19 +1,20 @@
-import { isInInterval, isNumber } from "../Base/checks.js"
-import { Config, type ConfigKey, DEFAULT_CONFIG } from "../Base/config.js"
-import { INPUT_FAILED } from "../Base/consts.js"
-import { toPlaces, toPrecision } from "../Base/quantity.js"
-import { tr } from "../Lang/i18n.js"
-import { configItem, decimal, uppercase } from "../Lang/writing.js"
-import { resolveUnknown } from "../Math/algebra.js"
-import { settleCoef } from "../Math/math.js"
-import { State } from "../Math/state.js"
-import { algebraIO } from "../UI/algebraIO.js"
-import { banner } from "../UI/banner.js"
-import { isValidCommand } from "../UI/commands.js"
-import { confirmLanguageChange, isActionConfirmed, notify } from "../UI/display.js"
-import { redirect } from "../UI/io.js"
-import { inputCommands, range } from "../UI/ui.js"
-import { resolveAffine, resolveConstant, resolveCosine, resolveExponential, resolveLogarithmic, resolveQuadratic, resolveSine, resolveTangent } from "./analyze.js"
+import { isInInterval, isNumber, isValidCommand } from "../Base/checks.ts"
+import { Config, type ConfigKey, DEFAULT_CONFIG, LANGUAGES } from "../Base/config.ts"
+import { INPUT_FAILED } from "../Base/consts.ts"
+import { onChange } from "../Base/events.ts"
+import { toPlaces, toPrecision } from "../Base/quantity.ts"
+import { tr } from "../Lang/i18n.ts"
+import { configItem, decimal } from "../Lang/writing.ts"
+import { resolveUnknown } from "../Math/algebra.ts"
+import { settleCoef } from "../Math/math.ts"
+import { State } from "../Math/state.ts"
+import { algebraIO } from "../UI/algebraIO.ts"
+import { banner } from "../UI/banner.ts"
+import { confirmLanguageChange, isActionConfirmed, notify } from "../UI/display.ts"
+import { redirect } from "../UI/io.ts"
+import { type FooterOption, menuText } from "../UI/menu.ts"
+import { inputCommands, range } from "../UI/ui.ts"
+import { resolveAffine, resolveConstant, resolveCosine, resolveExponential, resolveLogarithmic, resolveQuadratic, resolveSine, resolveTangent } from "./analyze.ts"
 
 await notify(banner("version", "\n"), { type: "console" })
 
@@ -32,13 +33,18 @@ const LOCALES: Record<Language, string> = { "pt-br": "pt_BR", "pt-pt": "pt_PT", 
     DESCRIPTION_METAS = `meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]`,
     LOCALE_METAS = `meta[property="og:locale"]`
 
+let localizedLanguage: Language | null = null
+
 function setMetaContent(selector: string, content: string): void {
     for (const meta of document.querySelectorAll(selector)) meta.setAttribute("content", content)
 }
 
 function localizeDocument(): void {
-    const title: string = tr("commands.title")
+    if (localizedLanguage === Config.language) return
 
+    const title = tr("commands.title")
+
+    localizedLanguage = Config.language
     document.documentElement.lang = Config.language
     document.title = title
 
@@ -48,19 +54,26 @@ function localizeDocument(): void {
 }
 
 localizeDocument()
+onChange(localizeDocument)
 
-function submenuFooter(backLabel: string): string {
-    return `<hr>6 = ${tr("main.history")} | 7 = ${tr("main.settings")} | 8 = ${tr("main.review")} | 9 = ${tr("main.change")} | 0 = ${backLabel}`
+function submenuFooter(backLabel: "commands.back" | "main.exit"): FooterOption[] {
+    return [
+        [6, tr("main.history")],
+        [7, tr("main.settings")],
+        [8, tr("main.review")],
+        [9, tr("main.change")],
+        [0, tr(backLabel)],
+    ]
 }
 
 async function runSubmenu(buildMenuText: () => string, maxOption: number, handlers: Record<number, () => Promise<void>>): Promise<void> {
     let isSubLoop: boolean
 
     do {
-        const subtype = await inputCommands(buildMenuText(), { type: "number", places: 0, placeholder: "0" })
+        const subtype = await inputCommands(buildMenuText, { type: "number", places: 0, placeholder: "0" })
         if (subtype === INPUT_FAILED) return
 
-        isSubLoop = !((isNumber(subtype) && isInInterval(subtype, [0, maxOption, 6, 9])) || isValidCommand(subtype))
+        isSubLoop = !((isNumber(subtype) && (isInInterval(subtype, [0, maxOption]) || isInInterval(subtype, [6, 9]))) || isValidCommand(subtype))
 
         if (!isSubLoop) {
             if (isNumber(subtype) && isInInterval(subtype, [6, 9])) {
@@ -131,80 +144,109 @@ async function handleTrig(kind: FunctionType, label: string, resolveFunction: (c
     State.loop = "on"
 }
 
-const settingsPageActions: Record<number, Record<number, () => Promise<void>>> = {
-        1: {
-            1: async () => {
-                const LANGUAGES: Language[] = ["pt-br", "pt-pt", "en-us", "en-gb", "es-419", "es-es"],
-                    displayLocale = Config.language.replace(/-\w+$/v, m => uppercase(m)),
-                    languageNames = new Intl.DisplayNames([displayLocale], { type: "language" }),
-                    optionLines = LANGUAGES.map((lang, index) => `${index + 1} = ${languageNames.of(lang)}`),
-                    question = await range(`${configItem(tr("main.whatLanguage"), "language")}<br>${optionLines.join("<br>")}`, { explanation: tr("main.noteLanguage"), min: 1, max: 6 }),
-                    language: Language = LANGUAGES.at(question - 1) ?? "pt-br"
+type ToggleKey = "exitConfirm" | "implicitMulti" | "inputConfirm" | "showAccents" | "showErrors" | "showExplanations" | "showFunction" | "showUnicode"
 
-                if (Config.language === language) await notify(tr("commands.languageAlready"), { type: "warning" })
+interface Setting {
+    key: ConfigKey
+    label: KeysWithoutParameters
+    run: () => Promise<void>
+}
 
-                const result = await confirmLanguageChange(language)
+async function confirmSetting(key: ConfigKey, question: KeysWithoutParameters, explanation: string): Promise<boolean> {
+    return isActionConfirmed(configItem(tr(question), key), { explanation })
+}
 
-                if (result === "same") await notify(tr("commands.languageAlready"), { type: "warning" })
-                else if (result === "changed") localizeDocument()
-            },
-            2: async () => {
-                Config.showUnicode = (await isActionConfirmed(configItem(tr("main.enableUnicode"), "showUnicode"), { explanation: tr("main.noteUnicode") })) ? "on" : "off"
-            },
-            3: async () => {
-                Config.showAccents = (await isActionConfirmed(configItem(tr("main.enableAccents"), "showAccents"), { explanation: tr("main.noteAccents") })) ? "on" : "off"
-            },
-            4: async () => {
-                const cases: TextCase[] = ["capitalized", "uppercase", "lowercase", "default"],
-                    message = [tr("main.textCaseCapitalized"), tr("main.textCaseUppercase"), tr("main.textCaseLowercase"), tr("main.textCaseNormal")].map((label, index) => `${index + 1} = ${label}`).join("<br>"),
-                    choice = await range(`${configItem(tr("main.changeTextCase"), "textCase")}<br>${message}`, { explanation: tr("main.noteTextCase"), min: 1, max: 4 })
-                Config.textCase = cases.at(choice - 1) ?? "default"
-            },
-            5: async () => {
-                Config.decimalSeparator = (await isActionConfirmed(configItem(tr("main.changeDecimalSeparator"), "decimalSeparator"), { explanation: `${tr("main.noteDecimalSeparator")}${decimal(123.456)}${tr("main.noteDecimalSeparator2")}` })) ? "comma" : "dot"
-            },
+function toggleSetting(key: ToggleKey, label: KeysWithoutParameters, question: KeysWithoutParameters, note: KeysWithoutParameters): Setting {
+    return {
+        key,
+        label,
+        run: async (): Promise<void> => {
+            Config[key] = (await confirmSetting(key, question, tr(note))) ? "on" : "off"
         },
-        2: {
-            1: async () => {
-                Config.showExplanations = (await isActionConfirmed(configItem(tr("main.enableExplanations"), "showExplanations"), { explanation: tr("main.noteExplanations") })) ? "on" : "off"
+    }
+}
+
+async function chooseLanguage(): Promise<void> {
+    const names = new Intl.DisplayNames([Config.language], { type: "language" }),
+        options = LANGUAGES.map(language => names.of(language) ?? language),
+        answer = await range(menuText(tr("main.language"), `<p>${configItem(tr("main.whatLanguage"), "language")}</p>`, options, []), { explanation: tr("main.noteLanguage"), min: 1, max: LANGUAGES.length }),
+        result = await confirmLanguageChange(LANGUAGES.at(answer - 1) ?? "pt-br")
+
+    if (result === "same") await notify(tr("commands.languageAlready"), { type: "warning" })
+    else if (result === "changed") localizeDocument()
+}
+
+async function chooseTextCase(): Promise<void> {
+    const cases: TextCase[] = ["capitalized", "uppercase", "lowercase", "default"],
+        options = [tr("main.textCaseCapitalized"), tr("main.textCaseUppercase"), tr("main.textCaseLowercase"), tr("main.textCaseNormal")],
+        answer = await range(menuText(tr("main.textCase"), `<p>${configItem(tr("main.changeTextCase"), "textCase")}</p>`, options, []), { explanation: tr("main.noteTextCase"), min: 1, max: cases.length })
+
+    Config.textCase = cases.at(answer - 1) ?? "default"
+}
+
+const SETTINGS_PAGES: readonly (readonly Setting[])[] = [
+        [
+            { key: "language", label: "main.language", run: chooseLanguage },
+            toggleSetting("showUnicode", "main.unicode", "main.enableUnicode", "main.noteUnicode"),
+            toggleSetting("showAccents", "main.accents", "main.enableAccents", "main.noteAccents"),
+            { key: "textCase", label: "main.textCase", run: chooseTextCase },
+            {
+                key: "decimalSeparator",
+                label: "main.decimalSeparator",
+                run: async (): Promise<void> => {
+                    Config.decimalSeparator = (await confirmSetting("decimalSeparator", "main.changeDecimalSeparator", tr("main.noteDecimalSeparator", { example: decimal(123.456) }))) ? "comma" : "dot"
+                },
             },
-            2: async () => {
-                Config.showErrors = (await isActionConfirmed(configItem(tr("main.enableErrors"), "showErrors"), { explanation: tr("main.noteErrors") })) ? "on" : "off"
+        ],
+        [
+            toggleSetting("showExplanations", "main.explanations", "main.enableExplanations", "main.noteExplanations"),
+            toggleSetting("showErrors", "main.errors", "main.enableErrors", "main.noteErrors"),
+            toggleSetting("showFunction", "main.showFunction", "main.enableShowFunction", "main.noteShowFunction"),
+            toggleSetting("inputConfirm", "main.inputConfirm", "main.enableInputConfirm", "main.noteInputConfirm"),
+            toggleSetting("exitConfirm", "main.outputConfirm", "main.enableOutputConfirm", "main.noteOutputConfirm"),
+            toggleSetting("implicitMulti", "main.simpleMulti", "main.changeSimpleMulti", "main.noteSimpleMulti"),
+        ],
+        [
+            {
+                key: "decimalPlaces",
+                label: "main.decimalPlaces",
+                run: async (): Promise<void> => {
+                    Config.decimalPlaces = toPlaces(await range(configItem(tr("main.howManyDecimalPlaces"), "decimalPlaces"), { explanation: tr("main.noteDecimalPlaces"), min: 3, max: 10 })) ?? Config.decimalPlaces
+                    State.current.a = settleCoef(State.current.a)
+                    State.current.b = settleCoef(State.current.b)
+                    State.current.c = settleCoef(State.current.c)
+                },
             },
-            3: async () => {
-                Config.showFunction = (await isActionConfirmed(configItem(tr("main.enableShowFunction"), "showFunction"), { explanation: tr("main.noteShowFunction") })) ? "on" : "off"
+            {
+                key: "logPrecision",
+                label: "main.logPrecision",
+                run: async (): Promise<void> => {
+                    Config.logPrecision = toPrecision(await range(configItem(tr("main.whatLogPrecision"), "logPrecision"), { explanation: tr("main.noteLogPrecision"), min: 1e-12, max: 1e-6, places: 20 })) ?? Config.logPrecision
+                },
             },
-            4: async () => {
-                Config.inputConfirm = (await isActionConfirmed(configItem(tr("main.enableInputConfirm"), "inputConfirm"), { explanation: tr("main.noteInputConfirm") })) ? "on" : "off"
+            {
+                key: "divPrecision",
+                label: "main.divisionPrecision",
+                run: async (): Promise<void> => {
+                    Config.divPrecision = toPrecision(await range(configItem(tr("main.whatDivisionPrecision"), "divPrecision"), { explanation: tr("main.noteDivisionPrecision"), min: 1e-12, max: 1e-6, places: 20 })) ?? Config.divPrecision
+                },
             },
-            5: async () => {
-                Config.exitConfirm = (await isActionConfirmed(configItem(tr("main.enableOutputConfirm"), "exitConfirm"), { explanation: tr("main.noteOutputConfirm") })) ? "on" : "off"
+            {
+                key: "iterationLimit",
+                label: "main.iterationLimit",
+                run: async (): Promise<void> => {
+                    Config.iterationLimit = await range(configItem(tr("main.whatIterationLimit"), "iterationLimit"), { explanation: tr("main.noteIterationLimit"), min: 100, max: 10_000, places: 0 })
+                },
             },
-            6: async () => {
-                Config.implicitMulti = (await isActionConfirmed(configItem(tr("main.changeSimpleMulti"), "implicitMulti"), { explanation: tr("main.noteSimpleMulti") })) ? "on" : "off"
+            {
+                key: "angleUnit",
+                label: "main.degrees",
+                run: async (): Promise<void> => {
+                    Config.angleUnit = (await confirmSetting("angleUnit", "main.changeDegrees", tr("main.noteDegrees"))) ? "deg" : "rad"
+                },
             },
-        },
-        3: {
-            1: async () => {
-                Config.decimalPlaces = toPlaces(await range(configItem(tr("main.howManyDecimalPlaces"), "decimalPlaces"), { explanation: tr("main.noteDecimalPlaces"), min: 3, max: 10 })) ?? Config.decimalPlaces
-                State.current.a = settleCoef(State.current.a)
-                State.current.b = settleCoef(State.current.b)
-                State.current.c = settleCoef(State.current.c)
-            },
-            2: async () => {
-                Config.logPrecision = toPrecision(await range(configItem(tr("main.whatLogPrecision"), "logPrecision"), { explanation: tr("main.noteLogPrecision"), min: 1e-12, max: 1e-6, places: 20 })) ?? Config.logPrecision
-            },
-            3: async () => {
-                Config.divPrecision = toPrecision(await range(configItem(tr("main.whatDivisionPrecision"), "divPrecision"), { explanation: tr("main.noteDivisionPrecision"), min: 1e-12, max: 1e-6, places: 20 })) ?? Config.divPrecision
-            },
-            4: async () => {
-                Config.iterationLimit = await range(configItem(tr("main.whatIterationLimit"), "iterationLimit"), { explanation: tr("main.noteIterationLimit"), min: 100, max: 10_000, places: 0 })
-            },
-            5: async () => {
-                Config.angleUnit = (await isActionConfirmed(configItem(tr("main.changeDegrees"), "angleUnit"), { explanation: tr("main.noteDegrees") })) ? "deg" : "rad"
-            },
-        },
-    },
+        ],
+    ],
     TYPE_ALIASES: Record<CommandNames, number> = { history: 6, config: 7, review: 8, change: 9, exit: 0, start: -1 }
 
 async function runHistoryMenu(): Promise<void> {
@@ -212,72 +254,59 @@ async function runHistoryMenu(): Promise<void> {
 
     const filtered = State.history.filter(Boolean).toReversed()
 
-    if (filtered.length <= 1) {
-        await notify(tr("main.noHistory"), { explanation: tr("main.noHistoryExp") })
-        return
-    }
+    if (filtered.length <= 1) return notify(tr("main.noHistory"), { explanation: tr("main.noHistoryExp") })
 
-    const message = `<h3> ${tr("main.history")} </h3>${tr("main.whatWant")}<br>${filtered.map((stored, index) => `${index + 1} ⇒ <var>a</var> = ${decimal(stored.a)}; <var>b</var> = ${decimal(stored.b)}; <var>c</var> = ${decimal(stored.c)}`).join("<br>")}`,
+    const message = menuText(
+            tr("main.history"),
+            `<p>${tr("main.whatWant")}</p>`,
+            filtered.map(stored => `<var>a</var> = ${decimal(stored.a)}; <var>b</var> = ${decimal(stored.b)}; <var>c</var> = ${decimal(stored.c)}`),
+            [[0, tr("commands.back")]],
+        ),
         answer = await range(message, { max: filtered.length }),
         stored = answer === 0 ? null : filtered.at(answer - 1)
 
-    if (stored == null) return
+    if (stored == null) return undefined
 
     State.currentCoefs = stored
 
     if (State.funcChanged) State.lastRecorded = State.current.toCoefficients()
+    return undefined
 }
 
 async function runSettingsMenu(): Promise<void> {
     let page = 1,
         choice: number | CommandNames
 
+    function buildMenuText(): string {
+        page = Math.min(Math.max(page, 1), SETTINGS_PAGES.length)
+
+        return menuText(
+            tr("main.settings"),
+            `<p>${tr("commands.page", { page, total: SETTINGS_PAGES.length })}</p><p>${tr("main.settingsNote")}</p>`,
+            (SETTINGS_PAGES[page - 1] ?? []).map(({ key, label }) => configItem(tr(label), key)),
+            [
+                [7, tr("main.restoreDefault")],
+                [8, tr("commands.previous")],
+                [9, tr("commands.next")],
+                [0, tr("commands.back")],
+            ],
+        )
+    }
+
     do {
         State.menuChoice = -1
         State.loop = "on"
 
-        const configOptions: string[] = [
-                configItem(tr("main.language"), "language"),
-                configItem(tr("main.unicode"), "showUnicode"),
-                configItem(tr("main.accents"), "showAccents"),
-                configItem(tr("main.textCase"), "textCase"),
-                configItem(tr("main.decimalSeparator"), "decimalSeparator"),
-                "---",
-
-                configItem(tr("main.explanations"), "showExplanations"),
-                configItem(tr("main.errors"), "showErrors"),
-                configItem(tr("main.showFunction"), "showFunction"),
-                configItem(tr("main.inputConfirm"), "inputConfirm"),
-                configItem(tr("main.outputConfirm"), "exitConfirm"),
-                configItem(tr("main.simpleMulti"), "implicitMulti"),
-
-                configItem(tr("main.decimalPlaces"), "decimalPlaces"),
-                configItem(tr("main.logPrecision"), "logPrecision"),
-                configItem(tr("main.divisionPrecision"), "divPrecision"),
-                configItem(tr("main.iterationLimit"), "iterationLimit"),
-                configItem(tr("main.degrees"), "angleUnit"),
-                "---",
-            ],
-            total = Math.ceil(configOptions.length / 6)
-
-        page = Math.min(Math.max(page, 1), total)
-
-        const start = 6 * (page - 1)
-
-        choice = await range(
-            [
-                `=== ${tr("main.settings")} ===<br>${tr("commands.page")}${page}/${total}<br>${tr("main.settingsNote")}`,
-                ...configOptions.slice(start, start + 6).map((option, index) => `<br>${index + 1} = ${option}`),
-                `<hr>7 = ${tr("main.restoreDefault")} | 8 = ${tr("commands.previous")} | 9 = ${tr("commands.next")} | 0 = ${tr("commands.back")}`,
-            ].join(""),
-            { max: 9, commands: true },
-        )
+        choice = await range(buildMenuText, { max: 9, commands: true })
 
         if (choice === 7) {
             if (JSON.stringify(Config) === JSON.stringify(DEFAULT_CONFIG)) await notify(tr("main.allSettingsDefault"), { explanation: tr("main.allSettingsDefaultExp"), type: "warning" })
             else {
-                const changedKeys = (Object.keys(Config) as ConfigKey[]).filter(key => Config[key] !== DEFAULT_CONFIG[key])
-                if (await isActionConfirmed(`${tr("main.wantRestoreDefault")}${changedKeys.join(", ")}`, { type: "warning", explanation: tr("main.noteRestoreDefault") })) {
+                const changed = SETTINGS_PAGES.flat()
+                    .filter(({ key }) => Config[key] !== DEFAULT_CONFIG[key])
+                    .map(({ label }) => `<li>${tr(label)}</li>`)
+                    .join("")
+                if (await isActionConfirmed(tr("main.wantRestoreDefault", { list: `<ul>${changed}</ul>` }), { type: "warning", explanation: tr("main.noteRestoreDefault") })) {
                     await Config.reset()
                     localizeDocument()
                 }
@@ -288,9 +317,7 @@ async function runSettingsMenu(): Promise<void> {
             choice = 0
             State.menuChoice = "exit"
         } else if (isNumber(choice)) {
-            const pageActions = settingsPageActions[page],
-                action = pageActions?.[choice]
-            if (action) await action()
+            await SETTINGS_PAGES[page - 1]?.[choice - 1]?.run()
         }
 
         if (isNumber(choice) && isInInterval(choice, [1, 6])) await Config.save()
@@ -308,18 +335,14 @@ do {
     }
 
     if (State.keepChoice === "off" || State.menuChoice === "start") {
-        State.menuChoice = await inputCommands(`=== ${tr("main.start")} ===<br>${tr("main.whatWant")}<br>1 = ${tr("main.polynomialFunctions")}<br>2 = ${tr("main.nonPolynomialFunctions")}<br>3 = ${tr("main.trigonometricFunctions")}<br>${submenuFooter(tr("main.exit"))}`, {
-            type: "number",
-            places: 0,
-            placeholder: "0",
-        })
+        State.menuChoice = await inputCommands(() => menuText(tr("main.start"), `<p>${tr("main.whatWant")}</p>`, [tr("main.polynomialFunctions"), tr("main.nonPolynomialFunctions"), tr("main.trigonometricFunctions")], submenuFooter("main.exit")), { type: "number", places: 0, placeholder: "0" })
     }
 
     State.keepChoice = "off"
     State.askCoeffs = "off"
     State.loop = "off"
 
-    if ((isNumber(State.menuChoice) && isInInterval(State.menuChoice, [0, 3, 6, 9])) || isValidCommand(State.menuChoice)) {
+    if ((isNumber(State.menuChoice) && (isInInterval(State.menuChoice, [0, 3]) || isInInterval(State.menuChoice, [6, 9]))) || isValidCommand(State.menuChoice)) {
         const menuKey = isValidCommand(State.menuChoice) ? TYPE_ALIASES[State.menuChoice] : State.menuChoice
 
         if (menuKey === 1) {
@@ -329,12 +352,12 @@ do {
 
             State.current.isConstant ? await resolveConstant() : State.current.isAffine ? await resolveAffine() : await resolveQuadratic()
         } else if (menuKey === 2)
-            await runSubmenu(() => `=== Menu ===<br>${tr("main.whatWant")}<br>1 = ${tr("main.exponentialFunction")}<br>2 = ${tr("main.logarithmicFunction")}<br>${submenuFooter(tr("commands.back"))}`, 2, {
+            await runSubmenu(() => menuText(tr("ui.menu"), `<p>${tr("main.whatWant")}</p>`, [tr("main.exponentialFunction"), tr("main.logarithmicFunction")], submenuFooter("commands.back")), 2, {
                 1: async () => handleExpOrLog("exp", tr("main.exponential"), async coefs => resolveExponential(coefs)),
                 2: async () => handleExpOrLog("log", tr("main.logarithmic"), async coefs => resolveLogarithmic(coefs)),
             })
         else if (menuKey === 3)
-            await runSubmenu(() => `=== Menu ===<br>${tr("main.whatWant")}<br>1 = ${tr("main.sineFunction")}<br>2 = ${tr("main.cosineFunction")}<br>3 = ${tr("main.tangentFunction")}<br>${submenuFooter(tr("commands.back"))}`, 3, {
+            await runSubmenu(() => menuText(tr("ui.menu"), `<p>${tr("main.whatWant")}</p>`, [tr("main.sineFunction"), tr("main.cosineFunction"), tr("main.tangentFunction")], submenuFooter("commands.back")), 3, {
                 1: async () => handleTrig("sin", tr("main.sine"), async coefs => resolveSine(coefs)),
                 2: async () => handleTrig("cos", tr("main.cosine"), async coefs => resolveCosine(coefs), true),
                 3: async () => handleTrig("tan", tr("main.tangent"), async coefs => resolveTangent(coefs)),
@@ -342,7 +365,7 @@ do {
         else if (menuKey === 6) await runHistoryMenu()
         else if (menuKey === 7) await runSettingsMenu()
         else if (menuKey === 8) {
-            await notify(`${tr("main.values")}<br>"a" = ${decimal(State.current.a)}<br>"b" = ${decimal(State.current.b)}<br>"c" = ${decimal(State.current.c)}<br>`)
+            await notify(tr("main.values", { a: decimal(State.current.a), b: decimal(State.current.b), c: decimal(State.current.c) }))
             State.loop = "on"
         } else if (menuKey === 9) {
             State.loop = "on"

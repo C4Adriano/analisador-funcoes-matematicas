@@ -1,7 +1,7 @@
 import type { Session } from "@supabase/supabase-js"
 import { useEffect, useState } from "react"
 
-import { watchSession } from "../Data/auth.js"
+import { watchSession } from "../Data/auth.ts"
 
 export function useSession(): { session: Session | null; ready: boolean } {
     const [state, setState] = useState<{ session: Session | null; ready: boolean }>({ session: null, ready: false })

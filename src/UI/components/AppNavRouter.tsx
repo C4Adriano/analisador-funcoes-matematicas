@@ -2,37 +2,28 @@ import { type JSX, useEffect, useRef } from "react"
 import { useLocation, useNavigate } from "react-router"
 import { isText } from "../../Base/checks.js"
 
-export function AppNavRouter(): JSX.Element {
+export function AppNavRouter({ language }: Readonly<{ language: Language }>): JSX.Element {
     const navigate = useNavigate(),
-        location = useLocation(),
+        { pathname } = useLocation(),
         navReference = useRef<HTMLElement>(null)
 
-    useEffect(() => {
+    useEffect((): void => {
+        navReference.current?.setAttribute("current-route", pathname)
+    }, [pathname])
+
+    useEffect((): (() => void) => {
         const nav = navReference.current
-        if (!nav) return
 
-        nav.setAttribute("current-route", location.pathname)
-    }, [location.pathname])
-
-    useEffect(() => {
         function handleNavigate(event: Event): void {
-            if (!(event instanceof CustomEvent)) return
-
-            const detail: unknown = event.detail
-            if (typeof detail !== "object" || detail == null || !("route" in detail)) return
-
-            const route: unknown = detail.route
-            if (!isText(route)) return
-
-            void navigate(route)
+            if (event instanceof CustomEvent && isText(event.detail)) void navigate(event.detail)
         }
 
-        document.addEventListener("navigate", handleNavigate)
+        nav?.addEventListener("navigate", handleNavigate)
 
         return (): void => {
-            document.removeEventListener("navigate", handleNavigate)
+            nav?.removeEventListener("navigate", handleNavigate)
         }
     }, [navigate])
 
-    return <app-nav ref={navReference} />
+    return <app-nav lang={language} ref={navReference} />
 }

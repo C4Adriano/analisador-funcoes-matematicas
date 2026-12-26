@@ -4,7 +4,7 @@
 
 ### Mathematical Function Analyzer
 
-<sub>Todos os direitos reservados / All rights reserved © Adriano Lima 2025–presente / present</sub>
+## LEIA-ME / README
 
 **[Acessar / Open][Site]**
 
@@ -20,6 +20,14 @@
 | Política de Segurança / Security Policy | [📄][SECURITY]     | [🇧🇷][SECURITY-PT]     | [🇺🇸][SECURITY-EN]     |
 | Próximas Atualizações / Roadmap         | [📄][ROADMAP]      | [🇧🇷][ROADMAP-PT]      | [🇺🇸][ROADMAP-EN]      |
 | Registro de Alterações / Changelog      | [📄][CHANGELOG]    | [🇧🇷][CHANGELOG-PT]    | [🇺🇸][CHANGELOG-EN]    |
+
+---
+
+<div align="center">
+
+<sub>© 2025–2026 Adriano Lima. Todos os direitos reservados / All rights reserved.</sub>
+
+</div>
 
 ---
 

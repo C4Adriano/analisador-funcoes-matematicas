@@ -1,10 +1,11 @@
-import { Config } from "./config.js"
+import { isNumber } from "./checks.ts"
+import { Config } from "./config.ts"
 
-export function round(value: number, places?: Places): number
-export function round(value: number | null, places?: Places): number | null
-export function round(value: number | null, places: Places = Config.decimalPlaces): number | null {
-    if (value == null || !Number.isFinite(value)) return null
-    if (value === 0) return 0
+type Rounded<T extends number | null> = T extends 0 ? 0 : T extends null ? null : number
+
+export function round<T extends number | null>(value: T, places: Places = Config.decimalPlaces): Rounded<T> {
+    if (value == null || !isNumber(value)) return null as Rounded<T>
+    if (value === 0) return 0 as Rounded<T>
 
     let text = String(value),
         sign: "+" | "-" = "+"
@@ -24,13 +25,11 @@ export function round(value: number | null, places: Places = Config.decimalPlace
 
     const decimalIndex = text.indexOf("."),
         fractionPart = decimalIndex === -1 ? "" : text.slice(decimalIndex + 1),
-        pow = exponent - fractionPart.length,
-        shift = pow + places
-    if (shift >= 0) return value
+        shift = exponent - fractionPart.length + places
+    if (shift >= 0) return value as unknown as Rounded<T>
 
-    const integerPart = decimalIndex === -1 ? text : text.slice(0, decimalIndex),
-        digitsText = `${integerPart}${fractionPart}`
-    if (-shift > digitsText.length) return 0
+    const digitsText = `${decimalIndex === -1 ? text : text.slice(0, decimalIndex)}${fractionPart}`
+    if (-shift > digitsText.length) return 0 as Rounded<T>
 
     const digits = BigInt(digitsText),
         divisor = 10n ** BigInt(-shift),
@@ -41,15 +40,11 @@ export function round(value: number | null, places: Places = Config.decimalPlace
 
     if (sign === "-" ? remainder > half : remainder >= half) rounded++
 
-    if (rounded === 0n) return 0
+    if (rounded === 0n) return 0 as Rounded<T>
 
-    return Number(`${sign}${rounded}e-${places}`)
+    return Number(`${sign}${rounded}e-${places}`) as Rounded<T>
 }
 
-export function ln(value: number): number {
-    return Math.log(value)
-}
-
-export function log(value: number, base: number): number {
-    return base === 10 ? Math.log10(value) : base === 2 ? Math.log2(value) : ln(value) / ln(base)
+export function log(value: number, base = Math.E): number {
+    return base === Math.E ? Math.log(value) : base === 10 ? Math.log10(value) : base === 2 ? Math.log2(value) : Math.log(value) / Math.log(base)
 }
